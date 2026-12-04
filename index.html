@@ -138,6 +138,7 @@ input[type=checkbox]{width:auto}
     <div class="lvl"><i id="lvlBar"></i><b id="lvlThr"></b></div>
     <p class="mut" style="margin:6px 0 0">La barra verde es el ruido actual y la línea roja el umbral: salta cuando la barra la supera. Ajústalo hablando o dando una palmada.</p>
     <label><input type="checkbox" id="soundTgOn"> Enviar a Telegram los clips de ruido</label>
+    <label><input type="checkbox" id="tgBright"> Aclarar las fotos y clips (poca luz; gasta algo más de batería al grabar)</label>
     <p class="mut">Mantén esta pantalla abierta y el dispositivo enchufado. Los clips se guardan en la memoria de esta pestaña: descárgalos si los necesitas.</p>
     <p class="mut" id="tgCamMsg"></p>
     <b>Eventos</b>
@@ -253,14 +254,30 @@ async function applyQuality(k) {
 
 // Estado que ven los monitores (se envía al conectar y cada vez que cambia algo).
 function stateMsg() {
-  return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked, soundSens: +$('soundSens').value,
+  return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked, soundSens: +$('soundSens').value, tgBright: $('tgBright').checked, expo: expoInfo(),
            quality: qual, black: !!$('blackout'), tg: !!getTg(), name: camName };
 }
+const BRIGHT = 'brightness(1.9) contrast(1.15) saturate(.9)';
+function vTrack() { return stream && stream.getVideoTracks()[0]; }
+function expoInfo() {
+  try { const t = vTrack(), c = t && t.getCapabilities && t.getCapabilities().exposureCompensation; if (!c) return null;
+    return { min: c.min, max: c.max, step: c.step || 0.1, v: (t.getSettings().exposureCompensation ?? 0) }; } catch { return null; }
+}
+async function setExposure(v) {
+  try {
+    const t = vTrack(), c = t && t.getCapabilities().exposureCompensation; if (!c) return;
+    v = Math.min(c.max, Math.max(c.min, +v));
+    await t.applyConstraints({ advanced: [{ exposureCompensation: v }] });
+    localStorage.setItem('vigia-expo', String(v));
+  } catch {}
+  pushState();
+}
+function reapplyExposure() { const v = localStorage.getItem('vigia-expo'); if (v !== null) setExposure(v); }
 function pushState() { broadcast(stateMsg()); }
 ['motionOn', 'soundOn', 'soundTgOn'].forEach(id => $(id).addEventListener('change', pushState));
 
 // La cámara recuerda sus ajustes (se manejan desde el monitor) aunque se cierre y reabra la app.
-const OPT_IDS = ['motionOn', 'sens', 'recOn', 'chainOn', 'soundOn', 'soundSens', 'soundTgOn', 'qual'];
+const OPT_IDS = ['motionOn', 'sens', 'recOn', 'chainOn', 'soundOn', 'soundSens', 'soundTgOn', 'tgBright', 'qual'];
 function saveOpts() {
   try { localStorage.setItem('vigia-camopts', JSON.stringify(Object.fromEntries(OPT_IDS.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])))); } catch {}
 }
@@ -268,6 +285,7 @@ try {
   const o = JSON.parse(localStorage.getItem('vigia-camopts') || 'null');
   if (o) OPT_IDS.forEach(i => { if (i in o) { if ($(i).type === 'checkbox') $(i).checked = !!o[i]; else $(i).value = o[i]; } });
 } catch {}
+$('tgBright').addEventListener('change', () => pushState());
 OPT_IDS.forEach(i => { $(i).addEventListener('change', saveOpts); $(i).addEventListener('input', saveOpts); });
 $('startCam').onclick = async () => {
   pinValue = $('pin').value.trim();
@@ -295,6 +313,7 @@ $('startCam').onclick = async () => {
   window.addEventListener('focus', keepAwake);
   setInterval(keepAwake, 15000);   // si el sistema suelta el bloqueo, lo vuelve a pedir
   startPeer();
+  setTimeout(reapplyExposure, 800);
   startMotion();
   startSound();
   tgStatus(getTg() ? '📨 Telegram activado: se enviarán fotos y clips.' : 'Telegram no configurado (opcional, se configura en la pantalla de inicio).');
@@ -376,7 +395,7 @@ function setVideo(conn, on) {
 function closeVideo(conn) { try { conn._call?.close(); } catch {} }
 
 function setFlag(key, on) {
-  const id = { motion: 'motionOn', sound: 'soundOn', soundTg: 'soundTgOn' }[key];
+  const id = { motion: 'motionOn', sound: 'soundOn', soundTg: 'soundTgOn', tgBright: 'tgBright' }[key];
   if (!id) return;
   $(id).checked = on;
   $(id).dispatchEvent(new Event('change'));
@@ -385,6 +404,7 @@ function setFlag(key, on) {
 const lvlConns = new Set(); let lvlLast = 0;
 async function handleCmd(msg, conn) {
   if (msg.type === 'video') setVideo(conn, !!msg.on);
+  if (msg.type === 'expo') setExposure(msg.v);
   if (msg.type === 'lvlmon') { msg.on ? lvlConns.add(conn) : lvlConns.delete(conn); }
   if (msg.type === 'set' && msg.key === 'soundSens') {
     const v = Math.min(30, Math.max(1, Math.round(+msg.value || 12)));
@@ -416,6 +436,7 @@ async function swapCamera() {
     }));
     old.getAudioTracks().forEach(t => t.stop());
     torchOn = false;
+    setTimeout(reapplyExposure, 800);
     startSound();
   } catch (e) { alert('No se pudo cambiar de cámara: ' + e.message); }
 }
@@ -502,9 +523,20 @@ function finishEvent(when, url, ext) {
 function recordClip(kind, when, n = 1, dur = 10000) {
   const mime = pickMime(); if (!mime || !stream) return false;
   const chunks = [];
-  const rc = new MediaRecorder(stream, { mimeType: mime }); recorder = rc;
+  let src = stream, stopBright = null;
+  if ($('tgBright').checked) {
+    // Se graba desde un lienzo con el filtro de brillo aplicado a cada fotograma.
+    const v = $('camVideo'), cv = document.createElement('canvas');
+    cv.width = v.videoWidth || 640; cv.height = v.videoHeight || 480;
+    const cx = cv.getContext('2d'); cx.filter = BRIGHT;
+    const tick = setInterval(() => { try { cx.drawImage(v, 0, 0, cv.width, cv.height); } catch {} }, 66);
+    src = new MediaStream([...cv.captureStream(15).getVideoTracks(), ...stream.getAudioTracks()]);
+    stopBright = () => clearInterval(tick);
+  }
+  const rc = new MediaRecorder(src, { mimeType: mime }); recorder = rc;
   rc.ondataavailable = e => e.data.size && chunks.push(e.data);
   rc.onstop = () => {
+    if (stopBright) stopBright();
     if (recorder === rc) recorder = null;
     const blob = new Blob(chunks, { type: mime });
     finishEvent(when, URL.createObjectURL(blob), mime.includes('mp4') ? 'mp4' : 'webm');
@@ -630,7 +662,8 @@ async function tgNotify(when) {
   const t = getTg(); if (!t) return;
   try {
     const v = $('camVideo'); const c = document.createElement('canvas');
-    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    const cx = c.getContext('2d'); if ($('tgBright').checked) cx.filter = BRIGHT; cx.drawImage(v, 0, 0);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .8));
     const fd = new FormData(); fd.append('chat_id', t.chat);
     fd.append('caption', camLabel() + '🚶 Movimiento · ' + when.toLocaleString());
@@ -712,7 +745,9 @@ function addCard(cam) {
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
-      '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button></div>' +
+      '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button><button class="sec cBright">🌙 Aclarar fotos/clips: NO</button></div>' +
+      '<div class="cExpoBox hide"><label class="mut" style="display:block;margin-top:8px">☀️ Brillo de la cámara (se ve también en grabaciones y Telegram)</label><input type="range" class="cExpo" min="-4" max="4" step="1" value="0"></div>' +
+      '<p class="mut cExpoNo hide" style="margin:6px 0 0">Este móvil no deja cambiar el brillo de la cámara: usa "Aclarar fotos/clips".</p>' +
       '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
       '<input type="range" class="cSens" min="1" max="30" value="12">' +
       '<button class="sec cLvlBtn" style="margin-top:6px">📊 Ver nivel de ruido</button>' +
@@ -732,6 +767,8 @@ function addCard(cam) {
     if (!confirm('¿Quitar "' + cam.name + '" de la lista?')) return;
     disconnectCam(c); el.remove(); delete R[c]; saveCams(getCams().filter(x => x.code !== c));
   };
+  r.q('.cBright').onclick = () => send(c, { type: 'set', key: 'tgBright', on: !r.st.tgBright });
+  r.q('.cExpo').onchange = e => send(c, { type: 'expo', v: +e.target.value });
   r.q('.cLow').onclick = () => {
     r.low = !r.low;
     r.q('.cVid').style.filter = r.low ? 'brightness(1.9) contrast(1.15) saturate(.9)' : '';
@@ -938,6 +975,10 @@ function applyState(r, s) {
   t('.cSoundTg', s.soundTg, '📨 Ruido → Telegram: ✅ SÍ', '📨 Ruido → Telegram: ⛔ NO');
   t('.cBlack', s.black, '💡 Encender pantalla', '⬛ Pantalla negra');
   if (s.quality) r.q('.cQual').value = s.quality;
+  t('.cBright', s.tgBright, '🌙 Aclarar fotos/clips: ✅ SÍ', '🌙 Aclarar fotos/clips: ⛔ NO');
+  const ex = s.expo, box = r.q('.cExpoBox');
+  box.classList.toggle('hide', !ex); r.q('.cExpoNo').classList.toggle('hide', !!ex || !r.authed);
+  if (ex) { const e = r.q('.cExpo'); e.min = ex.min; e.max = ex.max; e.step = ex.step; e.value = ex.v; }
   if (s.soundSens) { r.q('.cSens').value = s.soundSens; r.q('.cSensV').textContent = s.soundSens; }
 }
 
