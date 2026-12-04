@@ -111,6 +111,7 @@ input[type=checkbox]{width:auto}
         <button class="sec" id="blackBtn">⬛ Pantalla negra</button>
       </div>
       <p class="mut">Monitores conectados: <span class="badge" id="viewers">0</span> · <span id="camStatus">Conectando…</span></p>
+      <p class="mut" id="wlMsg"></p>
     </div>
   </div>
   <div class="card hide" id="camOpts">
@@ -266,10 +267,10 @@ $('startCam').onclick = async () => {
   $('camSetup').classList.add('hide');
   $('camLive').classList.remove('hide');
   $('camOpts').classList.remove('hide');
-  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState === 'visible' && stream) { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
-  });
+  wlWanted = true; keepAwake();
+  document.addEventListener('visibilitychange', keepAwake);
+  window.addEventListener('focus', keepAwake);
+  setInterval(keepAwake, 15000);   // si el sistema suelta el bloqueo, lo vuelve a pedir
   startPeer();
   startMotion();
   startSound();
@@ -386,6 +387,22 @@ async function toggleTorch() {
   if (!t || !t.getCapabilities?.().torch) return;
   torchOn = !torchOn;
   try { await t.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch {}
+}
+
+/* --- Pantalla siempre encendida --- */
+let wlWanted = false;
+function wlStatus(t, good) { const el = $('wlMsg'); if (el) { el.textContent = t; el.style.color = good ? 'var(--ok)' : 'var(--red)'; } }
+async function keepAwake() {
+  if (!wlWanted || document.visibilityState !== 'visible') return;
+  if (!('wakeLock' in navigator)) return wlStatus('⚠️ Este navegador no puede mantener la pantalla encendida. Pon el tiempo de pantalla del teléfono en "Nunca" (Ajustes → Pantalla).', false);
+  if (wakeLock && !wakeLock.released) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wlStatus('⏳ El sistema soltó el bloqueo de pantalla; recuperándolo…', false); setTimeout(keepAwake, 1000); });
+    wlStatus('🔒 Pantalla siempre encendida: activo', true);
+  } catch (e) {
+    wlStatus('⚠️ El teléfono no deja bloquear el apagado de pantalla (' + e.name + '). Enchúfalo, desactiva el ahorro de batería o pon el tiempo de pantalla en "Nunca".', false);
+  }
 }
 
 /* --- Pantalla negra (capa negra; el vídeo sigue activo por debajo) --- */
