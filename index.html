@@ -106,6 +106,7 @@ input[type=checkbox]{width:auto}
         <option value="mid" selected>Media · 640×480</option>
         <option value="high">Alta · 1280×720 · gasta más</option>
       </select>
+      <label><input type="checkbox" id="autoCam" checked> Arrancar la cámara sola al abrir la app (guarda el PIN en este teléfono)</label>
       <button id="startCam" style="width:100%;margin-top:12px">Iniciar cámara</button>
     </div>
     <div id="camLive" class="hide">
@@ -194,7 +195,7 @@ const rndCode = () => Array.from({length:6}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 $('goCam').onclick = () => show('cam');
 $('goView').onclick = () => show('view');
-$('backCam').onclick = () => location.search ? (location.href = location.pathname) : location.reload();
+$('backCam').onclick = () => { try { sessionStorage.setItem('vigia-skipauto', '1'); } catch {} return location.search ? (location.href = location.pathname) : location.reload(); };
 $('backView').onclick = $('backCam').onclick;
 
 /* ============ MODO CÁMARA ============ */
@@ -276,6 +277,7 @@ $('startCam').onclick = async () => {
   fixedCode = cc; $('camCodeIn').value = cc;
   camName = $('camName').value.trim().slice(0, 30) || 'Cámara';
   try { localStorage.setItem('vigia-camcode', cc); localStorage.setItem('vigia-camname', camName); } catch {}
+  try { $('autoCam').checked ? localStorage.setItem('vigia-autocam', JSON.stringify({ pin: pinValue, qual })) : localStorage.removeItem('vigia-autocam'); } catch {}
   try {
     stream = await getStream();
   } catch (e) {
@@ -994,6 +996,24 @@ getCams().forEach(addCard);
       $('turnMsg').textContent = '❌ No se pudo conectar con ' + c.app + '.metered.live (' + e.message + ')';
     }
   };
+})();
+
+/* ============ ARRANQUE AUTOMÁTICO DE LA CÁMARA ============ */
+(() => {
+  let a = null, skip = false;
+  try { a = JSON.parse(localStorage.getItem('vigia-autocam') || 'null'); skip = !!sessionStorage.getItem('vigia-skipauto'); } catch {}
+  if (!a || skip || location.search || !localStorage.getItem('vigia-camcode')) return;
+  show('cam'); $('pin').value = a.pin || ''; if (a.qual) $('qual').value = a.qual;
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:90;background:#1b2030;color:#fff;border:1px solid #4F8CFF;border-radius:12px;padding:12px;text-align:center';
+  b.innerHTML = '<div>Arrancando la cámara en <b id="autoN">6</b> s…</div><button id="autoNo" class="sec" style="margin-top:8px">Cancelar</button>';
+  document.body.appendChild(b);
+  let n = 6;
+  const t = setInterval(() => {
+    n--; const e = $('autoN'); if (e) e.textContent = n;
+    if (n <= 0) { clearInterval(t); b.remove(); $('startCam').click(); }
+  }, 1000);
+  $('autoNo').onclick = () => { clearInterval(t); b.remove(); };
 })();
 
 /* ============ ENLACE DIRECTO + PWA ============ */

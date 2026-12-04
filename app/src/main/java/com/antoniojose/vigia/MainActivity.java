@@ -39,6 +39,9 @@ public class MainActivity extends Activity {
 
         // La pantalla no se apaga nunca mientras la app está abierta.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Si se lanza con el móvil bloqueado (p. ej. tras reiniciar), se muestra y enciende la pantalla.
+        setShowWhenLocked(true);
+        setTurnScreenOn(true);
 
         web = new WebView(this) {
             // Truco: aunque la pantalla se apague, el WebView sigue "visible" y la cámara no se pausa.
@@ -60,6 +63,18 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "VigiaNative");
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                // Si el motor web se cae, se reinicia la pantalla y la cámara vuelve a arrancar sola.
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        recreate();
+                    }
+                });
+                return true;
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 // Cada carga de página (p. ej. al salir de la cámara) para el servicio.
@@ -148,6 +163,26 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                         Uri.parse("package:" + getPackageName()));
                 startActivity(i);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        askOverlay();
+    }
+
+    /** Pide una sola vez "Mostrar sobre otras apps": permite que la app se abra sola al encender el móvil. */
+    private void askOverlay() {
+        try {
+            SharedPreferences sp = getSharedPreferences("vigia", MODE_PRIVATE);
+            if (hasMediaPerms() && sp.getBoolean("askedBattery", false)
+                    && !Settings.canDrawOverlays(this) && !sp.getBoolean("askedOverlay", false)) {
+                sp.edit().putBoolean("askedOverlay", true).apply();
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
             }
         } catch (Exception ignored) {
         }
