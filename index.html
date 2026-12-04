@@ -147,7 +147,8 @@ input[type=checkbox]{width:auto}
 <section id="view" class="hide">
   <div id="camList"></div>
   <div class="card">
-    <b>➕ Añadir cámara</b>
+    <button class="sec" id="acToggle" style="width:100%;text-align:left">➕ Añadir cámara ▸</button>
+    <div id="acForm" class="hide">
     <label>Nombre</label>
     <input id="acName" maxlength="30" autocomplete="off" placeholder="Ej: Salón">
     <label>Código de la cámara</label>
@@ -157,6 +158,7 @@ input[type=checkbox]{width:auto}
     <label><input type="checkbox" id="acRemember"> Recordar el PIN en este dispositivo (más cómodo, pero quien use este teléfono podrá ver la cámara)</label>
     <button id="acSave" style="width:100%;margin-top:12px">Guardar cámara</button>
     <p class="mut" id="acMsg"></p>
+    </div>
   </div>
   <div class="card">
     <button class="sec" id="vNotif" style="width:100%">🔔 Activar avisos del navegador</button>
@@ -357,8 +359,10 @@ function setFlag(key, on) {
   $(id).dispatchEvent(new Event('change'));
 }
 
+const lvlConns = new Set(); let lvlLast = 0;
 async function handleCmd(msg, conn) {
   if (msg.type === 'video') setVideo(conn, !!msg.on);
+  if (msg.type === 'lvlmon') { msg.on ? lvlConns.add(conn) : lvlConns.delete(conn); }
   if (msg.type === 'set' && msg.key === 'soundSens') {
     const v = Math.min(30, Math.max(1, Math.round(+msg.value || 12)));
     $('soundSens').value = v; try { localStorage.setItem('vigia-soundsens', v); } catch {}
@@ -559,6 +563,10 @@ function checkSound() {
   const rms = Math.sqrt(s / soundBuf.length), thr = soundThreshold();
   $('lvlBar').style.width = Math.min(100, rms / 0.3 * 100) + '%';
   $('lvlThr').style.left = Math.min(100, thr / 0.3 * 100) + '%';
+  if (lvlConns.size && Date.now() - lvlLast > 400) {
+    lvlLast = Date.now();
+    lvlConns.forEach(c => { if (!c.open) return lvlConns.delete(c); try { c.send({ type: 'lvl', v: Math.min(100, rms / 0.3 * 100), t: Math.min(100, thr / 0.3 * 100) }); } catch {} });
+  }
   if (!$('soundOn').checked) { soundHits = []; return; }
   const now = Date.now();
   if (rms > thr) soundHits.push(now);
@@ -683,6 +691,8 @@ function addCard(cam) {
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
       '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
       '<input type="range" class="cSens" min="1" max="30" value="12">' +
+      '<button class="sec cLvlBtn" style="margin-top:6px">📊 Ver nivel de ruido</button>' +
+      '<div class="lvl cLvl hide"><i class="cLvlBar"></i><b class="cLvlThr"></b></div>' +
       '<label>Calidad del vídeo (menos calidad = menos datos)</label>' +
       '<select class="cQual"><option value="low">Baja · ahorra más datos</option><option value="mid">Media</option><option value="high">Alta · gasta más</option></select>' +
       '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
@@ -705,6 +715,11 @@ function addCard(cam) {
   r.q('.cSend').onclick = () => send(c, { type: 'sendclip' });
   r.q('.cMotion').onclick = () => send(c, { type: 'set', key: 'motion', on: !r.st.motion });
   r.q('.cSound').onclick = () => send(c, { type: 'set', key: 'sound', on: !r.st.sound });
+  r.q('.cLvlBtn').onclick = () => {
+    r.lvlOn = !r.lvlOn; send(c, { type: 'lvlmon', on: r.lvlOn });
+    r.q('.cLvl').classList.toggle('hide', !r.lvlOn);
+    r.q('.cLvlBtn').textContent = r.lvlOn ? '📊 Ocultar nivel de ruido' : '📊 Ver nivel de ruido';
+  };
   r.q('.cSens').oninput = e => { r.q('.cSensV').textContent = e.target.value; };
   r.q('.cSens').onchange = e => send(c, { type: 'set', key: 'soundSens', value: +e.target.value });
   r.q('.cSoundTg').onclick = () => send(c, { type: 'set', key: 'soundTg', on: !r.st.soundTg });
@@ -826,7 +841,8 @@ async function connectCam(c) {
 }
 
 function resetCard(r) {
-  r.authed = false; r.call = null; r.live = false; r.st = {};
+  r.authed = false; r.call = null; r.live = false; r.st = {}; r.lvlOn = false;
+  r.q('.cLvl').classList.add('hide'); r.q('.cLvlBtn').textContent = '📊 Ver nivel de ruido';
   r.q('.cPanel').classList.add('hide'); r.q('.cVid').classList.add('hide'); r.q('.cVidCtl').classList.add('hide');
   r.q('.cVid').srcObject = null; r.q('.cInfo').textContent = ''; r.q('.cAlert').replaceChildren();
   r.q('.cConn').textContent = '🔌 Conectar'; r.q('.cConn').disabled = false; r.q('.cLive').textContent = '▶ Ver directo';
@@ -889,6 +905,7 @@ function onCamData(c, m) {
     }
     return;
   }
+  if (m.type === 'lvl') { r.q('.cLvlBar').style.width = m.v + '%'; r.q('.cLvlThr').style.left = m.t + '%'; return; }
   if (m.type === 'state') applyState(r, m);
   if (m.type === 'toast') setMsg(r, m.msg);
   if (m.type === 'motion' || m.type === 'sound') {
@@ -915,6 +932,10 @@ function toggleRec(r) {
   m.start(); r.q('.cRec').textContent = '⏹ Detener'; r.q('.cRec').classList.add('red');
 }
 
+$('acToggle').onclick = () => {
+  const open = $('acForm').classList.toggle('hide') === false;
+  $('acToggle').textContent = open ? '➕ Añadir cámara ▾' : '➕ Añadir cámara ▸';
+};
 $('acSave').onclick = () => {
   const msg = t => { $('acMsg').textContent = t; };
   const name = $('acName').value.trim().slice(0, 30), c = $('acCode').value.trim().toUpperCase(), pin = $('acPin').value.trim();
@@ -927,6 +948,7 @@ $('acSave').onclick = () => {
   cams.push(cam); saveCams(cams); addCard(cam);
   if (!cam.pin && pin) R[c].q('.cPin').value = pin;   // para conectar ahora sin volver a escribirlo
   ['acName', 'acCode', 'acPin'].forEach(i => { $(i).value = ''; });
+  $('acForm').classList.add('hide'); $('acToggle').textContent = '➕ Añadir cámara ▸';
   msg('✅ Cámara añadida a la lista.');
 };
 $('vNotif').onclick = async () => {
