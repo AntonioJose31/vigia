@@ -40,7 +40,13 @@ public class MainActivity extends Activity {
         // La pantalla no se apaga nunca mientras la app está abierta.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        web = new WebView(this);
+        web = new WebView(this) {
+            // Truco: aunque la pantalla se apague, el WebView sigue "visible" y la cámara no se pausa.
+            @Override
+            protected void onWindowVisibilityChanged(int visibility) {
+                super.onWindowVisibilityChanged(View.VISIBLE);
+            }
+        };
         setContentView(web);
 
         WebSettings s = web.getSettings();
@@ -54,6 +60,12 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "VigiaNative");
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                // Cada carga de página (p. ej. al salir de la cámara) para el servicio.
+                stopService(new Intent(MainActivity.this, CamService.class));
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
@@ -104,7 +116,8 @@ public class MainActivity extends Activity {
     }
 
     private void askMediaPerms() {
-        requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ_PERMS);
+        requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.POST_NOTIFICATIONS}, REQ_PERMS);
     }
 
     @Override
@@ -161,6 +174,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopService(new Intent(this, CamService.class));
         if (web != null) {
             web.destroy();
         }
@@ -169,6 +183,21 @@ public class MainActivity extends Activity {
 
     /** Funciones nativas que la web puede usar. */
     private class Bridge {
+        @JavascriptInterface
+        public void setActive(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(MainActivity.this, CamService.class);
+                    if (on) {
+                        startForegroundService(i);
+                    } else {
+                        stopService(i);
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public boolean isApp() {
             return true;
