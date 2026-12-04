@@ -241,7 +241,7 @@ function applyBitrate() {
 
 async function applyQuality(k) {
   if (!QUAL[k]) return;
-  qual = k; $('qual').value = k;
+  qual = k; $('qual').value = k; saveOpts();
   const q = QUAL[k], t = stream?.getVideoTracks()[0];
   try { await t?.applyConstraints({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps } }); } catch {}
   applyBitrate();
@@ -256,7 +256,16 @@ function stateMsg() {
 function pushState() { broadcast(stateMsg()); }
 ['motionOn', 'soundOn', 'soundTgOn'].forEach(id => $(id).addEventListener('change', pushState));
 
-try { const sv = localStorage.getItem('vigia-soundsens'); if (sv) $('soundSens').value = sv; } catch {}
+// La cámara recuerda sus ajustes (se manejan desde el monitor) aunque se cierre y reabra la app.
+const OPT_IDS = ['motionOn', 'sens', 'recOn', 'chainOn', 'soundOn', 'soundSens', 'soundTgOn', 'qual'];
+function saveOpts() {
+  try { localStorage.setItem('vigia-camopts', JSON.stringify(Object.fromEntries(OPT_IDS.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])))); } catch {}
+}
+try {
+  const o = JSON.parse(localStorage.getItem('vigia-camopts') || 'null');
+  if (o) OPT_IDS.forEach(i => { if (i in o) { if ($(i).type === 'checkbox') $(i).checked = !!o[i]; else $(i).value = o[i]; } });
+} catch {}
+OPT_IDS.forEach(i => { $(i).addEventListener('change', saveOpts); $(i).addEventListener('input', saveOpts); });
 $('startCam').onclick = async () => {
   pinValue = $('pin').value.trim();
   qual = $('qual').value;
@@ -365,7 +374,7 @@ async function handleCmd(msg, conn) {
   if (msg.type === 'lvlmon') { msg.on ? lvlConns.add(conn) : lvlConns.delete(conn); }
   if (msg.type === 'set' && msg.key === 'soundSens') {
     const v = Math.min(30, Math.max(1, Math.round(+msg.value || 12)));
-    $('soundSens').value = v; try { localStorage.setItem('vigia-soundsens', v); } catch {}
+    $('soundSens').value = v; saveOpts();
     pushState();
   } else if (msg.type === 'set') setFlag(msg.key, !!msg.on);
   if (msg.type === 'sendclip') manualClip(conn);
