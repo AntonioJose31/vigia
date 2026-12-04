@@ -1,6 +1,7 @@
 name: Compilar
+# Solo se ejecuta a mano (Actions -> Compilar -> Run workflow).
+# Antes se ejecutaba en cada push y fallaba porque este repositorio no tiene proyecto Android/Gradle.
 on:
-  push:
   workflow_dispatch:
 jobs:
   build:
