@@ -248,12 +248,13 @@ async function applyQuality(k) {
 
 // Estado que ven los monitores (se envía al conectar y cada vez que cambia algo).
 function stateMsg() {
-  return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked,
+  return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked, soundSens: +$('soundSens').value,
            quality: qual, black: !!$('blackout'), tg: !!getTg(), name: camName };
 }
 function pushState() { broadcast(stateMsg()); }
 ['motionOn', 'soundOn', 'soundTgOn'].forEach(id => $(id).addEventListener('change', pushState));
 
+try { const sv = localStorage.getItem('vigia-soundsens'); if (sv) $('soundSens').value = sv; } catch {}
 $('startCam').onclick = async () => {
   pinValue = $('pin').value.trim();
   qual = $('qual').value;
@@ -358,7 +359,11 @@ function setFlag(key, on) {
 
 async function handleCmd(msg, conn) {
   if (msg.type === 'video') setVideo(conn, !!msg.on);
-  if (msg.type === 'set') setFlag(msg.key, !!msg.on);
+  if (msg.type === 'set' && msg.key === 'soundSens') {
+    const v = Math.min(30, Math.max(1, Math.round(+msg.value || 12)));
+    $('soundSens').value = v; try { localStorage.setItem('vigia-soundsens', v); } catch {}
+    pushState();
+  } else if (msg.type === 'set') setFlag(msg.key, !!msg.on);
   if (msg.type === 'sendclip') manualClip(conn);
   if (msg.type === 'swap') swapCamera();
   if (msg.type === 'torch') toggleTorch();
@@ -676,6 +681,8 @@ function addCard(cam) {
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
+      '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
+      '<input type="range" class="cSens" min="1" max="30" value="12">' +
       '<label>Calidad del vídeo (menos calidad = menos datos)</label>' +
       '<select class="cQual"><option value="low">Baja · ahorra más datos</option><option value="mid">Media</option><option value="high">Alta · gasta más</option></select>' +
       '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
@@ -698,6 +705,8 @@ function addCard(cam) {
   r.q('.cSend').onclick = () => send(c, { type: 'sendclip' });
   r.q('.cMotion').onclick = () => send(c, { type: 'set', key: 'motion', on: !r.st.motion });
   r.q('.cSound').onclick = () => send(c, { type: 'set', key: 'sound', on: !r.st.sound });
+  r.q('.cSens').oninput = e => { r.q('.cSensV').textContent = e.target.value; };
+  r.q('.cSens').onchange = e => send(c, { type: 'set', key: 'soundSens', value: +e.target.value });
   r.q('.cSoundTg').onclick = () => send(c, { type: 'set', key: 'soundTg', on: !r.st.soundTg });
   r.q('.cQual').onchange = () => send(c, { type: 'quality', q: r.q('.cQual').value });
   r.q('.cSwap').onclick = () => send(c, { type: 'swap' });
@@ -863,6 +872,7 @@ function applyState(r, s) {
   t('.cSoundTg', s.soundTg, '📨 Ruido → Telegram: ✅ SÍ', '📨 Ruido → Telegram: ⛔ NO');
   t('.cBlack', s.black, '💡 Encender pantalla', '⬛ Pantalla negra');
   if (s.quality) r.q('.cQual').value = s.quality;
+  if (s.soundSens) { r.q('.cSens').value = s.soundSens; r.q('.cSensV').textContent = s.soundSens; }
 }
 
 function onCamData(c, m) {
