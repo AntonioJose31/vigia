@@ -569,9 +569,11 @@ function getTg() { try { return JSON.parse(localStorage.getItem('vigia-tg') || '
 function tgStatus(t) { const el = $('tgCamMsg'); if (el) el.textContent = t; }
 const camLabel = () => '[' + (camName || 'Cámara') + '] ';
 async function tgCall(method, token, body) {
-  const r = await fetch('https://api.telegram.org/bot' + token + '/' + method, { method: 'POST', body });
+  let r;
+  try { r = await fetch('https://api.telegram.org/bot' + token + '/' + method, { method: 'POST', body: body || new URLSearchParams() }); }
+  catch (e) { throw new Error('sin conexión con Telegram (' + e.message + ')'); }
   const j = await r.json().catch(() => ({}));
-  if (!j.ok) throw new Error(j.description || ('error ' + r.status));
+  if (!j.ok) throw new Error((j.description || 'sin detalle') + ' [HTTP ' + r.status + ', token de ' + token.length + ' caracteres]');
   return j.result;
 }
 async function tgText(text) {
@@ -616,7 +618,7 @@ async function tgSendClip(blob, mime, when, caption) {
     if (!token) return msg('Pega primero el token del bot.');
     msg('Buscando tu chat…');
     try {
-      const ups = await tgCall('getUpdates', token, new FormData());
+      const ups = await tgCall('getUpdates', token);
       const last = ups.map(u => u.message || u.edited_message || u.channel_post).filter(Boolean).pop();
       if (!last) return msg('No veo mensajes. Abre tu bot en Telegram, pulsa Iniciar (o escribe "hola") y vuelve a pulsar este botón.');
       localStorage.setItem('vigia-tg', JSON.stringify({ token, chat: last.chat.id }));
@@ -898,9 +900,17 @@ getCams().forEach(addCard);
     $('turnSave').click();
     if (!getTurnCfg()) return;
     $('turnMsg').textContent = 'Probando…';
-    const o = await iceOpts();
-    const n = o.config.iceServers.filter(s => String(s.urls).includes('turn')).length;
-    $('turnMsg').textContent = n ? '✅ Funciona: ' + n + ' servidores TURN cargados.' : '❌ No se pudieron cargar. Revisa el nombre y la clave.';
+    const c = getTurnCfg();
+    try {
+      const r = await fetch('https://' + c.app + '.metered.live/api/v1/turn/credentials?apiKey=' + encodeURIComponent(c.key));
+      const txt = await r.text();
+      let j = null; try { j = JSON.parse(txt); } catch {}
+      const n = Array.isArray(j) ? j.filter(s => String(s.urls).includes('turn')).length : 0;
+      $('turnMsg').textContent = n ? '✅ Funciona: ' + n + ' servidores TURN cargados.'
+        : '❌ HTTP ' + r.status + ' · clave de ' + c.key.length + ' caracteres · ' + txt.slice(0, 120);
+    } catch (e) {
+      $('turnMsg').textContent = '❌ No se pudo conectar con ' + c.app + '.metered.live (' + e.message + ')';
+    }
   };
 })();
 
