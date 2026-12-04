@@ -119,6 +119,8 @@ input[type=checkbox]{width:auto}
       </div>
       <p class="mut">Monitores conectados: <span class="badge" id="viewers">0</span> · <span id="camStatus">Conectando…</span></p>
       <p class="mut" id="wlMsg"></p>
+      <p class="mut" id="talkMsg" style="color:var(--ok)"></p>
+      <audio id="talkAudio" autoplay playsinline></audio>
     </div>
   </div>
   <div class="card hide" id="camOpts">
@@ -310,6 +312,16 @@ async function startPeer() {
       else $('camStatus').textContent = 'Ese código ya lo usa otra cámara. Sal y elige otro.';
     }
     else $('camStatus').textContent = 'Error: ' + e.type;
+  });
+  // Voz del monitor ("hablar con la cámara"): solo se acepta de monitores que ya pusieron bien el PIN.
+  peer.on('call', call => {
+    if (![...authed].some(c => c.peer === call.peer)) { try { call.close(); } catch {} return; }
+    call.answer();
+    call.on('stream', st => {
+      const a = $('talkAudio'); a.srcObject = st; a.volume = 1; a.play().catch(() => {});
+      $('talkMsg').textContent = '🎤 Se está hablando desde el monitor…';
+    });
+    call.on('close', () => { $('talkAudio').srcObject = null; $('talkMsg').textContent = ''; });
   });
   peer.on('connection', conn => {
     let ok = false;
@@ -700,6 +712,7 @@ function addCard(cam) {
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
+      '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button></div>' +
       '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
       '<input type="range" class="cSens" min="1" max="30" value="12">' +
       '<button class="sec cLvlBtn" style="margin-top:6px">📊 Ver nivel de ruido</button>' +
@@ -707,7 +720,7 @@ function addCard(cam) {
       '<label>Calidad del vídeo (menos calidad = menos datos)</label>' +
       '<select class="cQual"><option value="low">Baja · ahorra más datos</option><option value="mid">Media</option><option value="high">Alta · gasta más</option></select>' +
       '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
-      '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button></div>' +
+      '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button><button class="sec cLow">🌙 Poca luz: NO</button></div>' +
     '</div>';
   const r = R[cam.code] = { cam, el, q: s => el.querySelector(s), conn: null, call: null, st: {}, live: false, authed: false, mrec: null, vstream: null };
   const c = cam.code;
@@ -718,6 +731,24 @@ function addCard(cam) {
   r.q('.cDel').onclick = () => {
     if (!confirm('¿Quitar "' + cam.name + '" de la lista?')) return;
     disconnectCam(c); el.remove(); delete R[c]; saveCams(getCams().filter(x => x.code !== c));
+  };
+  r.q('.cLow').onclick = () => {
+    r.low = !r.low;
+    r.q('.cVid').style.filter = r.low ? 'brightness(1.9) contrast(1.15) saturate(.9)' : '';
+    r.q('.cLow').textContent = r.low ? '🌙 Poca luz: SÍ' : '🌙 Poca luz: NO';
+  };
+  r.q('.cTalk').onclick = async () => {
+    if (r.talk) return stopTalk(r);
+    if (!r.authed) return setMsg(r, 'Conecta primero la cámara.');
+    try {
+      const ms = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const p = await getMonitorPeer();
+      const call = p.call(PREFIX + c, ms);
+      r.talk = { ms, call, wasMuted: r.q('.cVid').muted };
+      r.q('.cVid').muted = true;   // para no oírte a ti mismo con retraso
+      r.q('.cTalk').textContent = '🎤 Hablando… (pulsa para parar)'; r.q('.cTalk').classList.add('on');
+      call.on('close', () => { if (r.talk && r.talk.call === call) stopTalk(r); });
+    } catch (e) { setMsg(r, 'No se pudo usar el micrófono: ' + (e.message || e)); }
   };
   r.q('.cLive').onclick = () => {
     if (r.live) return stopLive(c);
@@ -851,7 +882,15 @@ async function connectCam(c) {
   conn.on('error', e => { if (r.conn === conn) camClosed(c, 'Error de conexión: ' + (e.type || e)); });
 }
 
+function stopTalk(r) {
+  const t = r.talk; if (!t) return; r.talk = null;
+  try { t.call.close(); } catch {}
+  try { t.ms.getTracks().forEach(k => k.stop()); } catch {}
+  r.q('.cVid').muted = t.wasMuted;
+  r.q('.cTalk').textContent = '🎤 Hablar con la cámara'; r.q('.cTalk').classList.remove('on');
+}
 function resetCard(r) {
+  stopTalk(r);
   r.authed = false; r.call = null; r.live = false; r.st = {}; r.lvlOn = false;
   r.q('.cLvl').classList.add('hide'); r.q('.cLvlBtn').textContent = '📊 Ver nivel de ruido';
   r.q('.cPanel').classList.add('hide'); r.q('.cVid').classList.add('hide'); r.q('.cVidCtl').classList.add('hide');
