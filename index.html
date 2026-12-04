@@ -394,6 +394,7 @@ let wlWanted = false;
 function wlStatus(t, good) { const el = $('wlMsg'); if (el) { el.textContent = t; el.style.color = good ? 'var(--ok)' : 'var(--red)'; } }
 async function keepAwake() {
   if (!wlWanted || document.visibilityState !== 'visible') return;
+  if (window.VigiaNative) return wlStatus('🔒 Pantalla siempre encendida (la app Android la mantiene encendida)', true);
   if (!('wakeLock' in navigator)) return wlStatus('⚠️ Este navegador no puede mantener la pantalla encendida. Pon el tiempo de pantalla del teléfono en "Nunca" (Ajustes → Pantalla).', false);
   if (wakeLock && !wakeLock.released) return;
   try {
@@ -406,12 +407,14 @@ async function keepAwake() {
 }
 
 /* --- Pantalla negra (capa negra; el vídeo sigue activo por debajo) --- */
+function dim(on) { try { window.VigiaNative && window.VigiaNative.setDim(on); } catch (e) {} }
 function toggleBlack() {
   let el = $('blackout');
-  if (el) { el.remove(); pushState(); return; }
+  if (el) { el.remove(); dim(false); pushState(); return; }
   el = document.createElement('div'); el.id = 'blackout'; el.textContent = 'Toca para mostrar la pantalla';
-  el.onclick = () => { el.remove(); pushState(); };
+  el.onclick = () => { el.remove(); dim(false); pushState(); };
   document.body.appendChild(el);
+  dim(true);
   pushState();
 }
 $('blackBtn').onclick = toggleBlack;

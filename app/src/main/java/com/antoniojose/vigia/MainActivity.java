@@ -1,0 +1,190 @@
+package com.antoniojose.vigia;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/**
+ * Vigía para Android: abre la web de Vigía en pantalla completa, con la pantalla
+ * siempre encendida, los permisos de cámara y micrófono concedidos una sola vez
+ * y control del brillo (para la "pantalla negra").
+ */
+public class MainActivity extends Activity {
+
+    private static final String START_URL = "https://antoniojose31.github.io/vigia/";
+    private static final String HOST = "antoniojose31.github.io";
+    private static final int REQ_PERMS = 1;
+
+    private WebView web;
+    private PermissionRequest pendingWebPermission;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // La pantalla no se apaga nunca mientras la app está abierta.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+
+        // Solo la página de Vigía puede usar este puente (la navegación a otros sitios sale al navegador).
+        web.addJavascriptInterface(new Bridge(), "VigiaNative");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if (HOST.equals(u.getHost())) {
+                    return false;
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                } catch (Exception ignored) {
+                }
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!HOST.equals(request.getOrigin().getHost())) {
+                            request.deny();
+                            return;
+                        }
+                        if (hasMediaPerms()) {
+                            request.grant(request.getResources());
+                        } else {
+                            pendingWebPermission = request;
+                            askMediaPerms();
+                        }
+                    }
+                });
+            }
+        });
+
+        web.loadUrl(START_URL);
+
+        if (hasMediaPerms()) {
+            askBatteryExemption();
+        } else {
+            askMediaPerms();
+        }
+    }
+
+    private boolean hasMediaPerms() {
+        return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askMediaPerms() {
+        requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ_PERMS);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_PERMS) {
+            return;
+        }
+        if (pendingWebPermission != null) {
+            if (hasMediaPerms()) {
+                pendingWebPermission.grant(pendingWebPermission.getResources());
+            } else {
+                pendingWebPermission.deny();
+            }
+            pendingWebPermission = null;
+        }
+        askBatteryExemption();
+    }
+
+    /** Pide una sola vez que Android no duerma la app para ahorrar batería. */
+    private void askBatteryExemption() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            SharedPreferences sp = getSharedPreferences("vigia", MODE_PRIVATE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())
+                    && !sp.getBoolean("askedBattery", false)) {
+                sp.edit().putBoolean("askedBattery", true).apply();
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    /** Se ignora el botón Atrás para no cerrar la cámara sin querer (se sale con Inicio). */
+    @Override
+    public void onBackPressed() {
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+
+    /** Funciones nativas que la web puede usar. */
+    private class Bridge {
+        @JavascriptInterface
+        public boolean isApp() {
+            return true;
+        }
+
+        /** on = true: brillo al mínimo (pantalla negra). on = false: vuelve al brillo del sistema. */
+        @JavascriptInterface
+        public void setDim(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = on ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    getWindow().setAttributes(lp);
+                }
+            });
+        }
+    }
+}
