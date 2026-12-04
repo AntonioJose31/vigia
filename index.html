@@ -24,6 +24,12 @@ button:disabled{opacity:.5}
 input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1115;color:var(--tx);font-size:16px}
 label{display:block;color:var(--mut);font-size:13px;margin:10px 0 4px}
 video{width:100%;background:#000;border-radius:12px;max-height:60dvh;margin-top:10px}
+.vz{position:relative;overflow:hidden;border-radius:12px;touch-action:none;margin-top:10px}
+.vz video{margin-top:0;transform-origin:0 0;display:block}
+.vz.fs{position:fixed;inset:0;z-index:60;background:#000;border-radius:0;margin:0}
+.vz.fs video{height:100dvh;max-height:none;object-fit:contain;border-radius:0}
+.vzx{display:none;position:absolute;top:10px;right:10px;z-index:2;background:rgba(0,0,0,.6);color:#fff;border:1px solid #fff5;border-radius:20px;padding:8px 14px;font-size:15px}
+.vz.fs .vzx{display:block}
 .hide{display:none!important}
 select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1115;color:var(--tx);font-size:16px}
 #blackout{position:fixed;inset:0;background:#000;z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding-bottom:24px;color:#222;font-size:12px}
@@ -699,7 +705,42 @@ function addCard(cam) {
   r.q('.cSiren').onclick = () => send(c, { type: 'siren' });
   r.q('.cBlack').onclick = () => send(c, { type: 'black' });
   r.q('.cSnap').onclick = () => send(c, { type: 'snap' });
-  r.q('.cFull').onclick = () => r.q('.cVid').requestFullscreen?.();
+  (() => {
+    const v = r.q('.cVid'), w = document.createElement('div'); w.className = 'vz';
+    v.parentNode.insertBefore(w, v); w.appendChild(v);
+    const x = document.createElement('button'); x.className = 'vzx'; x.textContent = '✕ Cerrar'; w.appendChild(x);
+    let sc = 1, tx = 0, ty = 0; const pts = new Map(); let d0 = 0, sc0 = 1, last = 0;
+    const apply = () => {
+      const W = w.clientWidth, H = w.clientHeight;
+      sc = Math.min(8, Math.max(1, sc));
+      tx = Math.min(0, Math.max(W - W * sc, tx)); ty = Math.min(0, Math.max(H - H * sc, ty));
+      v.style.transform = sc === 1 ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')';
+    };
+    const reset = () => { sc = 1; tx = ty = 0; apply(); };
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    w.addEventListener('pointerdown', e => {
+      if (e.target === x) return;
+      w.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { d0 = dist(); sc0 = sc; }
+      const now = Date.now(); if (pts.size === 1 && now - last < 300) reset(); if (pts.size === 1) last = now;
+    });
+    w.addEventListener('pointermove', e => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      if (pts.size === 2) {
+        const r0 = w.getBoundingClientRect(), [a, b] = [...pts.values()];
+        const cx = (a.x + b.x) / 2 - r0.left, cy = (a.y + b.y) / 2 - r0.top, old = sc;
+        p.x = e.clientX; p.y = e.clientY;
+        sc = sc0 * dist() / (d0 || 1); sc = Math.min(8, Math.max(1, sc));
+        tx = cx - (cx - tx) * sc / old; ty = cy - (cy - ty) * sc / old;
+      } else if (sc > 1) { tx += e.clientX - p.x; ty += e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; }
+      apply();
+    });
+    const up = e => { pts.delete(e.pointerId); if (pts.size === 1) { const q = [...pts.values()][0]; sc0 = sc; d0 = 0; } };
+    w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
+    const toggle = () => { w.classList.toggle('fs'); reset(); };
+    r.q('.cFull').onclick = toggle; x.onclick = toggle;
+    r.q('.cFull').textContent = '⛶ Ampliar (o pellizca el vídeo)';
+  })();
   r.q('.cMute').onclick = () => {
     const v = r.q('.cVid'); v.muted = !v.muted; v.play();
     r.q('.cMute').textContent = v.muted ? '🔇 Activar audio' : '🔊 Silenciar';
