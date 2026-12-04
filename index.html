@@ -138,6 +138,7 @@ input[type=checkbox]{width:auto}
     <div class="lvl"><i id="lvlBar"></i><b id="lvlThr"></b></div>
     <p class="mut" style="margin:6px 0 0">La barra verde es el ruido actual y la línea roja el umbral: salta cuando la barra la supera. Ajústalo hablando o dando una palmada.</p>
     <label><input type="checkbox" id="soundTgOn"> Enviar a Telegram los clips de ruido</label>
+    <label><input type="checkbox" id="autoLight" checked> Detectar poca luz y ajustar solo (brillo de la cámara y aclarado de fotos/clips)</label>
     <label><input type="checkbox" id="tgBright"> Aclarar las fotos y clips (poca luz; gasta algo más de batería al grabar)</label>
     <p class="mut">Mantén esta pantalla abierta y el dispositivo enchufado. Los clips se guardan en la memoria de esta pestaña: descárgalos si los necesitas.</p>
     <p class="mut" id="tgCamMsg"></p>
@@ -254,7 +255,7 @@ async function applyQuality(k) {
 
 // Estado que ven los monitores (se envía al conectar y cada vez que cambia algo).
 function stateMsg() {
-  return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked, soundSens: +$('soundSens').value, tgBright: $('tgBright').checked, expo: expoInfo(),
+  return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked, soundSens: +$('soundSens').value, tgBright: $('tgBright').checked, autoLight: $('autoLight').checked, dark: isDark, expo: expoInfo(),
            quality: qual, black: !!$('blackout'), tg: !!getTg(), name: camName };
 }
 const BRIGHT = 'brightness(1.9) contrast(1.15) saturate(.9)';
@@ -263,12 +264,36 @@ function expoInfo() {
   try { const t = vTrack(), c = t && t.getCapabilities && t.getCapabilities().exposureCompensation; if (!c) return null;
     return { min: c.min, max: c.max, step: c.step || 0.1, v: (t.getSettings().exposureCompensation ?? 0) }; } catch { return null; }
 }
-async function setExposure(v) {
+let isDark = false, darkCnt = 0;
+const brightOn = () => $('tgBright').checked || ($('autoLight').checked && isDark);
+// Cada 4 s mide la luz media de la imagen; con histéresis para no oscilar.
+function measureLight() {
+  try {
+    const v = $('camVideo'); if (!stream || !v.videoWidth) return;
+    const c = measureLight.c || (measureLight.c = document.createElement('canvas')); c.width = 32; c.height = 24;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0, 32, 24);
+    const d = x.getImageData(0, 0, 32, 24).data; let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const luma = sum / (d.length / 4);
+    window.__luma = luma;
+    if (!$('autoLight').checked) { if (isDark) { isDark = false; applyAutoLight(); } darkCnt = 0; return; }
+    const want = isDark ? luma < 85 : luma < 55;
+    darkCnt = want === !isDark ? darkCnt + 1 : 0;
+    if (darkCnt >= 2) { isDark = !isDark; darkCnt = 0; applyAutoLight(); }
+  } catch {}
+}
+function applyAutoLight() {
+  const c = expoInfo();
+  if (c) { const manual = localStorage.getItem('vigia-expo'); setExposure(isDark ? c.max : (manual !== null ? +manual : 0), false); }
+  else pushState();
+}
+setInterval(measureLight, 4000);
+async function setExposure(v, persist = true) {
   try {
     const t = vTrack(), c = t && t.getCapabilities().exposureCompensation; if (!c) return;
     v = Math.min(c.max, Math.max(c.min, +v));
     await t.applyConstraints({ advanced: [{ exposureCompensation: v }] });
-    localStorage.setItem('vigia-expo', String(v));
+    if (persist) localStorage.setItem('vigia-expo', String(v));
   } catch {}
   pushState();
 }
@@ -277,7 +302,7 @@ function pushState() { broadcast(stateMsg()); }
 ['motionOn', 'soundOn', 'soundTgOn'].forEach(id => $(id).addEventListener('change', pushState));
 
 // La cámara recuerda sus ajustes (se manejan desde el monitor) aunque se cierre y reabra la app.
-const OPT_IDS = ['motionOn', 'sens', 'recOn', 'chainOn', 'soundOn', 'soundSens', 'soundTgOn', 'tgBright', 'qual'];
+const OPT_IDS = ['motionOn', 'sens', 'recOn', 'chainOn', 'soundOn', 'soundSens', 'soundTgOn', 'tgBright', 'autoLight', 'qual'];
 function saveOpts() {
   try { localStorage.setItem('vigia-camopts', JSON.stringify(Object.fromEntries(OPT_IDS.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])))); } catch {}
 }
@@ -286,6 +311,7 @@ try {
   if (o) OPT_IDS.forEach(i => { if (i in o) { if ($(i).type === 'checkbox') $(i).checked = !!o[i]; else $(i).value = o[i]; } });
 } catch {}
 $('tgBright').addEventListener('change', () => pushState());
+$('autoLight').addEventListener('change', () => { measureLight(); pushState(); });
 OPT_IDS.forEach(i => { $(i).addEventListener('change', saveOpts); $(i).addEventListener('input', saveOpts); });
 $('startCam').onclick = async () => {
   pinValue = $('pin').value.trim();
@@ -395,7 +421,7 @@ function setVideo(conn, on) {
 function closeVideo(conn) { try { conn._call?.close(); } catch {} }
 
 function setFlag(key, on) {
-  const id = { motion: 'motionOn', sound: 'soundOn', soundTg: 'soundTgOn', tgBright: 'tgBright' }[key];
+  const id = { motion: 'motionOn', sound: 'soundOn', soundTg: 'soundTgOn', tgBright: 'tgBright', autoLight: 'autoLight' }[key];
   if (!id) return;
   $(id).checked = on;
   $(id).dispatchEvent(new Event('change'));
@@ -524,7 +550,7 @@ function recordClip(kind, when, n = 1, dur = 10000) {
   const mime = pickMime(); if (!mime || !stream) return false;
   const chunks = [];
   let src = stream, stopBright = null;
-  if ($('tgBright').checked) {
+  if (brightOn()) {
     // Se graba desde un lienzo con el filtro de brillo aplicado a cada fotograma.
     const v = $('camVideo'), cv = document.createElement('canvas');
     cv.width = v.videoWidth || 640; cv.height = v.videoHeight || 480;
@@ -663,7 +689,7 @@ async function tgNotify(when) {
   try {
     const v = $('camVideo'); const c = document.createElement('canvas');
     c.width = v.videoWidth; c.height = v.videoHeight;
-    const cx = c.getContext('2d'); if ($('tgBright').checked) cx.filter = BRIGHT; cx.drawImage(v, 0, 0);
+    const cx = c.getContext('2d'); if (brightOn()) cx.filter = BRIGHT; cx.drawImage(v, 0, 0);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .8));
     const fd = new FormData(); fd.append('chat_id', t.chat);
     fd.append('caption', camLabel() + '🚶 Movimiento · ' + when.toLocaleString());
@@ -746,6 +772,7 @@ function addCard(cam) {
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
       '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button><button class="sec cBright">🌙 Aclarar fotos/clips: NO</button></div>' +
+      '<div class="row"><button class="sec cAuto">🌗 Luz automática: SÍ</button></div><p class="mut cDark hide" style="margin:4px 0 0">🌙 Poca luz detectada: aclarando automáticamente</p>' +
       '<div class="cExpoBox hide"><label class="mut" style="display:block;margin-top:8px">☀️ Brillo de la cámara (se ve también en grabaciones y Telegram)</label><input type="range" class="cExpo" min="-4" max="4" step="1" value="0"></div>' +
       '<p class="mut cExpoNo hide" style="margin:6px 0 0">Este móvil no deja cambiar el brillo de la cámara: usa "Aclarar fotos/clips".</p>' +
       '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
@@ -767,11 +794,12 @@ function addCard(cam) {
     if (!confirm('¿Quitar "' + cam.name + '" de la lista?')) return;
     disconnectCam(c); el.remove(); delete R[c]; saveCams(getCams().filter(x => x.code !== c));
   };
+  r.q('.cAuto').onclick = () => send(c, { type: 'set', key: 'autoLight', on: !r.st.autoLight });
   r.q('.cBright').onclick = () => send(c, { type: 'set', key: 'tgBright', on: !r.st.tgBright });
   r.q('.cExpo').onchange = e => send(c, { type: 'expo', v: +e.target.value });
   r.q('.cLow').onclick = () => {
     r.low = !r.low;
-    r.q('.cVid').style.filter = r.low ? 'brightness(1.9) contrast(1.15) saturate(.9)' : '';
+    r.q('.cVid').style.filter = r.low ? BRIGHT : ((r.st.autoLight && r.st.dark) ? BRIGHT : '');
     r.q('.cLow').textContent = r.low ? '🌙 Poca luz: SÍ' : '🌙 Poca luz: NO';
   };
   r.q('.cTalk').onclick = async () => {
@@ -976,6 +1004,9 @@ function applyState(r, s) {
   t('.cBlack', s.black, '💡 Encender pantalla', '⬛ Pantalla negra');
   if (s.quality) r.q('.cQual').value = s.quality;
   t('.cBright', s.tgBright, '🌙 Aclarar fotos/clips: ✅ SÍ', '🌙 Aclarar fotos/clips: ⛔ NO');
+  t('.cAuto', s.autoLight, '🌗 Luz automática: ✅ SÍ', '🌗 Luz automática: ⛔ NO');
+  r.q('.cDark').classList.toggle('hide', !(s.autoLight && s.dark));
+  if (!r.low) r.q('.cVid').style.filter = (s.autoLight && s.dark) ? BRIGHT : '';
   const ex = s.expo, box = r.q('.cExpoBox');
   box.classList.toggle('hide', !ex); r.q('.cExpoNo').classList.toggle('hide', !!ex || !r.authed);
   if (ex) { const e = r.q('.cExpo'); e.min = ex.min; e.max = ex.max; e.step = ex.step; e.value = ex.v; }
