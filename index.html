@@ -61,6 +61,8 @@ input[type=checkbox]{width:auto}
       <button id="goView" class="sec">📺 Ver mis cámaras</button>
     </div>
   </div>
+  <button id="goSet" class="sec" style="width:100%">⚙️ Ajustes: TURN y Telegram ▸</button>
+  <div id="homeSet" class="hide">
   <div class="card">
     <b>🌐 Conexión desde cualquier red (TURN, opcional)</b>
     <p class="mut">Si la cámara no conecta desde datos móviles, crea una cuenta gratuita en metered.ca → Open Relay y pega aquí tus datos. Hazlo en la cámara y en el monitor.</p>
@@ -85,6 +87,7 @@ input[type=checkbox]{width:auto}
     </div>
     <button id="tgClear" class="sec" style="width:100%;margin-top:8px">Borrar datos de Telegram</button>
     <p class="mut" id="tgMsg"></p>
+  </div>
   </div>
 </section>
 
@@ -197,6 +200,11 @@ async function iceOpts() {
 }
 const rndCode = () => Array.from({length:6}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 
+$('goSet').onclick = () => {
+  const open = $('homeSet').classList.toggle('hide') === false;
+  $('goSet').textContent = open ? '⚙️ Ajustes: TURN y Telegram ▾' : '⚙️ Ajustes: TURN y Telegram ▸';
+  if (open) $('homeSet').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 $('goCam').onclick = () => show('cam');
 $('goView').onclick = () => show('view');
 $('backCam').onclick = () => { try { sessionStorage.setItem('vigia-skipauto', '1'); } catch {} return location.search ? (location.href = location.pathname) : location.reload(); };
