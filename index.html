@@ -16,7 +16,7 @@ h1{font-size:22px;margin:8px 0 16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;cursor:pointer}
 button.sec{background:#2a2e38}
-button.tg.on{background:var(--ok)}
+button.tg.on,button.cQ.on{background:var(--ok)}
 button.red{background:var(--red)}
 button:disabled{opacity:.5}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -778,19 +778,28 @@ function addCard(cam) {
       '<video class="cVid hide" autoplay muted playsinline></video>' +
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
-      '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
-      '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button><button class="sec cBright">🌙 Aclarar fotos/clips: NO</button></div>' +
-      '<div class="row"><button class="sec cAuto">🌗 Luz automática: SÍ</button></div><p class="mut cDark hide" style="margin:4px 0 0">🌙 Poca luz detectada: aclarando automáticamente</p>' +
-      '<div class="cExpoBox hide"><label class="mut" style="display:block;margin-top:8px">☀️ Brillo de la cámara (se ve también en grabaciones y Telegram)</label><input type="range" class="cExpo" min="-4" max="4" step="1" value="0"></div>' +
-      '<p class="mut cExpoNo hide" style="margin:6px 0 0">Este móvil no deja cambiar el brillo de la cámara: usa "Aclarar fotos/clips".</p>' +
-      '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
-      '<input type="range" class="cSens" min="1" max="30" value="12">' +
-      '<button class="sec cLvlBtn" style="margin-top:6px">📊 Ver nivel de ruido</button>' +
-      '<div class="lvl cLvl hide"><i class="cLvlBar"></i><b class="cLvlThr"></b></div>' +
-      '<label>Calidad del vídeo (menos calidad = menos datos)</label>' +
-      '<select class="cQual"><option value="low">Baja · ahorra más datos</option><option value="mid">Media</option><option value="high">Alta · gasta más</option></select>' +
       '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
-      '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button><button class="sec cLow">🌙 Poca luz: NO</button></div>' +
+      '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button></div>' +
+      '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
+      '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button></div>' +
+      '<div class="row"><button class="sec cSensBtn">🎚 SENSIBILIDAD ▸</button><button class="sec cQualBtn">🎞 CALIDAD ▸</button></div>' +
+      '<div class="cSensPanel hide" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px">' +
+        '<b>🎚 Sensibilidad, luz y brillo</b>' +
+        '<label class="mut" style="display:block;margin-top:8px">🔊 Sensibilidad del ruido: <b class="cSensV"></b> <span>(izquierda = solo ruidos fuertes)</span></label>' +
+        '<input type="range" class="cSens" min="1" max="30" value="12">' +
+        '<button class="sec cLvlBtn" style="margin-top:6px">📊 Ver nivel de ruido</button>' +
+        '<div class="lvl cLvl hide"><i class="cLvlBar"></i><b class="cLvlThr"></b></div>' +
+        '<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">' +
+        '<div class="row"><button class="sec cAuto">🌗 Luz automática: SÍ</button><button class="sec cBright">🌙 Aclarar fotos/clips: NO</button></div>' +
+        '<p class="mut cDark hide" style="margin:4px 0 0">🌙 Poca luz detectada: aclarando automáticamente</p>' +
+        '<div class="cExpoBox hide"><label class="mut" style="display:block;margin-top:8px">☀️ Brillo de la cámara (se ve también en grabaciones y Telegram)</label><input type="range" class="cExpo" min="-4" max="4" step="1" value="0"></div>' +
+        '<p class="mut cExpoNo hide" style="margin:6px 0 0">Este móvil no deja cambiar el brillo de la cámara: usa "Aclarar fotos/clips".</p>' +
+        '<div class="row" style="margin-top:8px"><button class="sec cLow">🌙 Aclarar mi pantalla (solo directo): NO</button></div>' +
+      '</div>' +
+      '<div class="cQualPanel hide" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px">' +
+        '<b>🎞 Calidad del vídeo</b><p class="mut" style="margin:4px 0 8px">Menos calidad = menos datos.</p>' +
+        '<div class="row"><button class="sec cQ" data-q="low">Baja<br><small>320×240 · ahorra más datos</small></button><button class="sec cQ" data-q="mid">Media<br><small>640×480</small></button><button class="sec cQ" data-q="high">Alta<br><small>1280×720 · gasta más</small></button></div>' +
+      '</div>' +
     '</div>';
   const r = R[cam.code] = { cam, el, q: s => el.querySelector(s), conn: null, call: null, st: {}, live: false, authed: false, mrec: null, vstream: null };
   const c = cam.code;
@@ -808,7 +817,7 @@ function addCard(cam) {
   r.q('.cLow').onclick = () => {
     r.low = !r.low;
     r.q('.cVid').style.filter = r.low ? BRIGHT : ((r.st.autoLight && r.st.dark) ? BRIGHT : '');
-    r.q('.cLow').textContent = r.low ? '🌙 Poca luz: SÍ' : '🌙 Poca luz: NO';
+    r.q('.cLow').textContent = '🌙 Aclarar mi pantalla (solo directo): ' + (r.low ? 'SÍ' : 'NO');
   };
   r.q('.cTalk').onclick = async () => {
     if (r.talk) return stopTalk(r);
@@ -838,7 +847,16 @@ function addCard(cam) {
   r.q('.cSens').oninput = e => { r.q('.cSensV').textContent = e.target.value; };
   r.q('.cSens').onchange = e => send(c, { type: 'set', key: 'soundSens', value: +e.target.value });
   r.q('.cSoundTg').onclick = () => send(c, { type: 'set', key: 'soundTg', on: !r.st.soundTg });
-  r.q('.cQual').onchange = () => send(c, { type: 'quality', q: r.q('.cQual').value });
+  r.el.querySelectorAll('.cQ').forEach(b => { b.onclick = () => send(c, { type: 'quality', q: b.dataset.q }); });
+  const panels = { '.cSensBtn': ['.cSensPanel', '🎚 SENSIBILIDAD'], '.cQualBtn': ['.cQualPanel', '🎞 CALIDAD'] };
+  Object.keys(panels).forEach(bs => {
+    r.q(bs).onclick = () => {
+      const [ps, label] = panels[bs];
+      const open = r.q(ps).classList.contains('hide');
+      Object.keys(panels).forEach(o => { r.q(panels[o][0]).classList.add('hide'); r.q(o).textContent = panels[o][1] + ' ▸'; });
+      if (open) { r.q(ps).classList.remove('hide'); r.q(bs).textContent = label + ' ▾'; }
+    };
+  });
   r.q('.cSwap').onclick = () => send(c, { type: 'swap' });
   r.q('.cTorch').onclick = () => send(c, { type: 'torch' });
   r.q('.cSiren').onclick = () => send(c, { type: 'siren' });
@@ -1010,7 +1028,7 @@ function applyState(r, s) {
   t('.cSound', s.sound, '🔊 Ruido: ✅ ON', '🔊 Ruido: ⛔ OFF');
   t('.cSoundTg', s.soundTg, '📨 Ruido → Telegram: ✅ SÍ', '📨 Ruido → Telegram: ⛔ NO');
   t('.cBlack', s.black, '💡 Encender pantalla', '⬛ Pantalla negra');
-  if (s.quality) r.q('.cQual').value = s.quality;
+  if (s.quality) r.el.querySelectorAll('.cQ').forEach(b => b.classList.toggle('on', b.dataset.q === s.quality));
   t('.cBright', s.tgBright, '🌙 Aclarar fotos/clips: ✅ SÍ', '🌙 Aclarar fotos/clips: ⛔ NO');
   t('.cAuto', s.autoLight, '🌗 Luz automática: ✅ SÍ', '🌗 Luz automática: ⛔ NO');
   r.q('.cDark').classList.toggle('hide', !(s.autoLight && s.dark));
