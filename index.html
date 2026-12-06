@@ -72,7 +72,8 @@ input[type=checkbox]{width:auto}
     <button class="sec shield" data-s="media" style="width:100%;margin-top:6px">Cámara y micrófono</button>
     <button class="sec shield" data-s="autostart" style="width:100%;margin-top:6px">Inicio automático (OPPO, Xiaomi…) ↗</button>
     <button class="sec shield" data-s="app" style="width:100%;margin-top:6px">Ajustes de la app ↗</button>
-    <p class="mut">Además, en OPPO/ColorOS: abre la lista de apps recientes, mantén pulsada la tarjeta de Vigía y elige <b>Bloquear</b>. Eso no se puede hacer desde la app.</p>
+    <button class="sec" id="lockMemo" style="width:100%;margin-top:6px">⬜ Bloquear Vigía en apps recientes (a mano)</button>
+    <p class="mut">Esto no se puede hacer desde la app: abre la lista de apps recientes, mantén pulsada la tarjeta de Vigía y elige <b>Bloquear</b> (o el candado). Cuando lo hayas hecho, pulsa el botón de arriba para marcarlo como hecho.</p>
   </div>
   <div class="card">
     <b>🌐 Conexión desde cualquier red (TURN, opcional)</b>
@@ -224,6 +225,9 @@ const rndCode = () => Array.from({length:6}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ2345
     });
   };
   document.querySelectorAll('.shield').forEach(b => { b.onclick = () => N.openSetting(b.dataset.s); });
+  const memo = () => { let v = false; try { v = localStorage.getItem('vigia-lock') === '1'; } catch {} $('lockMemo').textContent = (v ? '✅' : '⬜') + ' Bloquear Vigía en apps recientes (a mano)'; };
+  $('lockMemo').onclick = () => { try { localStorage.setItem('vigia-lock', localStorage.getItem('vigia-lock') === '1' ? '0' : '1'); } catch {} memo(); };
+  memo();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
   window.addEventListener('focus', refresh);
   refresh();
