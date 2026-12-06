@@ -132,7 +132,7 @@ input[type=checkbox]{width:auto}
     <label>Sensibilidad</label>
     <input type="range" id="sens" min="1" max="30" value="8">
     <label><input type="checkbox" id="recOn" checked> Grabar un clip de 10 s al detectar movimiento o ruido</label>
-    <label><input type="checkbox" id="chainOn" checked> Seguir grabando clips (hasta 6 seguidos) mientras haya movimiento</label>
+    <label><input type="checkbox" id="chainOn" checked> Seguir grabando y enviando clips seguidos mientras haya movimiento</label>
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
     <b>🔊 Detector de ruido</b>
     <label><input type="checkbox" id="soundOn"> Activado (si lo apagas, no detecta nada)</label>
@@ -264,7 +264,7 @@ async function applyQuality(k) {
 // Estado que ven los monitores (se envía al conectar y cada vez que cambia algo).
 function stateMsg() {
   return { type: 'state', motion: $('motionOn').checked, sound: $('soundOn').checked, soundTg: $('soundTgOn').checked, soundSens: +$('soundSens').value, tgBright: $('tgBright').checked, autoLight: $('autoLight').checked, dark: isDark, expo: expoInfo(),
-           quality: qual, black: !!$('blackout'), tg: !!getTg(), name: camName };
+           torch: torchOn, quality: qual, black: !!$('blackout'), tg: !!getTg(), name: camName };
 }
 const BRIGHT = 'brightness(1.9) contrast(1.15) saturate(.9)';
 function vTrack() { return stream && stream.getVideoTracks()[0]; }
@@ -498,7 +498,8 @@ async function toggleTorch() {
   const t = stream?.getVideoTracks()[0];
   if (!t || !t.getCapabilities?.().torch) return;
   torchOn = !torchOn;
-  try { await t.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch {}
+  try { await t.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch { torchOn = !torchOn; }
+  pushState();
 }
 
 /* --- Pantalla siempre encendida --- */
@@ -548,7 +549,7 @@ $('copyLink').onclick = async () => {
 
 /* --- Eventos, grabación de clips y clips seguidos --- */
 const KIND = { motion: '🚶 Movimiento', sound: '🔊 Ruido', manual: '📨 Clip solicitado' };
-const MAXCHAIN = 6;
+const MAXCHAIN = Infinity;   // sin límite: sigue enviando clips mientras haya movimiento
 let prev = null, lastAlert = 0, recorder = null, lastMotionAt = 0, chainCooldown = 0;
 
 function addEvent(when, kind, rec, part) {
@@ -691,6 +692,9 @@ function onSound() {
 }
 
 /* ============ TELEGRAM (avisos desde la cámara) ============ */
+function syncNativeTg() {
+  try { const t = getTg(); window.VigiaNative && window.VigiaNative.setTelegram && window.VigiaNative.setTelegram(t ? t.token : '', t ? String(t.chat) : ''); } catch {}
+}
 function getTg() { try { return JSON.parse(localStorage.getItem('vigia-tg') || 'null'); } catch { return null; } }
 function tgStatus(t) { const el = $('tgCamMsg'); if (el) el.textContent = t; }
 const camLabel = () => '[' + (camName || 'Cámara') + '] ';
@@ -710,6 +714,50 @@ async function tgText(text) {
     tgStatus('📨 Aviso enviado a Telegram (' + new Date().toLocaleTimeString() + ').');
   } catch (e) { tgStatus('⚠️ Telegram (aviso): ' + e.message); }
 }
+async function tgPhoto(caption) {
+  const t = getTg(); if (!t) return;
+  try {
+    const v = $('camVideo'), c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    const cx = c.getContext('2d'); if (brightOn()) cx.filter = BRIGHT; cx.drawImage(v, 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .8));
+    const fd = new FormData(); fd.append('chat_id', t.chat); fd.append('caption', caption); fd.append('photo', blob, 'foto.jpg');
+    await tgCall('sendPhoto', t.token, fd);
+  } catch (e) { tgStatus('⚠️ Telegram (foto): ' + e.message); }
+}
+// Órdenes recibidas por Telegram (las reenvía la app de Android): /camara /estado /foto /video /parar
+window.vigiaCmd = async name => {
+  const live = !!stream && !$('camLive').classList.contains('hide');
+  if (!getTg()) return;
+  if (name === 'camara') {
+    if (live) return tgText('✅ La cámara ya está en marcha.');
+    let a = null; try { a = JSON.parse(localStorage.getItem('vigia-autocam') || 'null'); } catch {}
+    if (!a || !localStorage.getItem('vigia-camcode')) return tgText('⚠️ Inicia la cámara una vez a mano, con «Arrancar la cámara sola» marcada, para poder arrancarla desde Telegram.');
+    try { sessionStorage.removeItem('vigia-skipauto'); } catch {}
+    show('cam'); $('pin').value = a.pin || ''; if (a.qual) $('qual').value = a.qual;
+    const b = document.getElementById('autoN'); if (b) return;   // ya hay una cuenta atrás en marcha
+    await tgText('📷 Arrancando la cámara…');
+    return $('startCam').click();
+  }
+  if (!live) return tgText('📴 La cámara no está en marcha. Envía /camara para arrancarla.');
+  if (name === 'foto') return tgPhoto(camLabel() + '📸 Foto · ' + new Date().toLocaleString());
+  if (name === 'video') return manualClip({ send: m => m && m.msg && tgText(m.msg) });
+  if (name === 'parar') {
+    await tgText('⏹ Cámara detenida. Envía /camara para volver a arrancarla.');
+    try { sessionStorage.setItem('vigia-skipauto', '1'); } catch {}
+    return location.reload();
+  }
+  if (name === 'estado') {
+    let bat = ''; try { const b = await navigator.getBattery(); bat = '\n🔋 Batería: ' + Math.round(b.level * 100) + '%' + (b.charging ? ' (cargando)' : ''); } catch {}
+    return tgText('📷 ' + (camName || 'Cámara') + ' en marcha\n'
+      + '🏃 Movimiento: ' + ($('motionOn').checked ? 'ON' : 'OFF') + '\n'
+      + '🔊 Ruido: ' + ($('soundOn').checked ? 'ON' : 'OFF') + ($('soundTgOn').checked ? ' (con clips a Telegram)' : '') + '\n'
+      + '🔦 Linterna: ' + (torchOn ? 'encendida' : 'apagada') + '\n'
+      + '🌙 Luz: ' + (isDark ? 'poca luz' : 'normal') + bat + '\n'
+      + '👀 Monitores conectados: ' + [...authed].filter(c => c.open).length + '\n'
+      + '📶 Calidad: ' + qual);
+  }
+};
 async function tgNotify(when) {
   const t = getTg(); if (!t) return;
   try {
@@ -744,11 +792,12 @@ async function tgSendClip(blob, mime, when, caption) {
     const token = $('tgToken').value.trim();
     if (!token) return msg('Pega primero el token del bot.');
     msg('Buscando tu chat…');
+    try { window.VigiaNative && window.VigiaNative.pauseTelegram && window.VigiaNative.pauseTelegram(40); await new Promise(r => setTimeout(r, 600)); } catch {}
     try {
       const ups = await tgCall('getUpdates', token);
       const last = ups.map(u => u.message || u.edited_message || u.channel_post).filter(Boolean).pop();
       if (!last) return msg('No veo mensajes. Abre tu bot en Telegram, pulsa Iniciar (o escribe "hola") y vuelve a pulsar este botón.');
-      localStorage.setItem('vigia-tg', JSON.stringify({ token, chat: last.chat.id }));
+      localStorage.setItem('vigia-tg', JSON.stringify({ token, chat: last.chat.id })); syncNativeTg();
       msg('✅ Chat detectado y guardado. Ahora pulsa "Enviar prueba".');
     } catch (e) { msg('❌ ' + e.message); }
   };
@@ -760,7 +809,8 @@ async function tgSendClip(blob, mime, when, caption) {
       msg('✅ Prueba enviada. Mira tu Telegram.');
     } catch (e) { msg('❌ ' + e.message); }
   };
-  $('tgClear').onclick = () => { localStorage.removeItem('vigia-tg'); $('tgToken').value = ''; msg('Datos de Telegram borrados.'); };
+  syncNativeTg();
+  $('tgClear').onclick = () => { localStorage.removeItem('vigia-tg'); syncNativeTg(); $('tgToken').value = ''; msg('Datos de Telegram borrados.'); };
 })();
 
 /* ============ MODO MONITOR (lista de cámaras) ============ */
@@ -796,7 +846,7 @@ function addCard(cam) {
       '<video class="cVid hide" autoplay muted playsinline></video>' +
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
-      '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
+      '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
       '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button></div>' +
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
       '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button></div>' +
@@ -1042,6 +1092,7 @@ function watchPc(r, pc, label) {
 function applyState(r, s) {
   r.st = s;
   const t = (sel, on, a, b) => { const bt = r.q(sel); bt.textContent = on ? a : b; bt.classList.toggle('on', !!on); };
+  t('.cTorch', s.torch, '🔦 Linterna: ✅ ENCENDIDA', '🔦 Linterna: apagada');
   t('.cMotion', s.motion, '🏃 Movimiento: ✅ ON', '🏃 Movimiento: ⛔ OFF');
   t('.cSound', s.sound, '🔊 Ruido: ✅ ON', '🔊 Ruido: ⛔ OFF');
   t('.cSoundTg', s.soundTg, '📨 Ruido → Telegram: ✅ SÍ', '📨 Ruido → Telegram: ⛔ NO');

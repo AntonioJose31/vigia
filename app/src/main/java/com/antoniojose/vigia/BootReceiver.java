@@ -13,6 +13,13 @@ import android.provider.Settings;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        try {
+            android.content.SharedPreferences sp = ctx.getSharedPreferences("vigia", Context.MODE_PRIVATE);
+            if (!sp.getString("tgToken", "").isEmpty()) {
+                ctx.startForegroundService(new Intent(ctx, WatchService.class));
+            }
+        } catch (Exception ignored) {
+        }
         Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             if (Settings.canDrawOverlays(ctx)) {

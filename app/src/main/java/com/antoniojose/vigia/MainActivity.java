@@ -30,12 +30,14 @@ public class MainActivity extends Activity {
     private static final String HOST = "antoniojose31.github.io";
     private static final int REQ_PERMS = 1;
 
+    static volatile MainActivity instance;
     private WebView web;
     private PermissionRequest pendingWebPermission;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        instance = this;
 
         // La pantalla no se apaga nunca mientras la app está abierta.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -117,12 +119,40 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl(START_URL);
+        startWatchIfConfigured();
 
         if (hasMediaPerms()) {
             askBatteryExemption();
         } else {
             askMediaPerms();
         }
+    }
+
+    private void startWatchIfConfigured() {
+        try {
+            SharedPreferences sp = getSharedPreferences("vigia", MODE_PRIVATE);
+            if (!sp.getString("tgToken", "").isEmpty() && !sp.getString("tgChat", "").isEmpty()) {
+                startForegroundService(new Intent(this, WatchService.class));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Orden recibida por Telegram: se pasa a la web, que ya sabe hacerla. */
+    void runCmd(final String name) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(new Intent(MainActivity.this, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                } catch (Exception ignored) {
+                }
+                if (web != null) {
+                    web.evaluateJavascript("window.vigiaCmd && window.vigiaCmd('" + name + "')", null);
+                }
+            }
+        });
     }
 
     private boolean hasMediaPerms() {
@@ -209,6 +239,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (instance == this) {
+            instance = null;
+        }
         stopService(new Intent(this, CamService.class));
         if (web != null) {
             web.destroy();
@@ -231,6 +264,31 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /** La web entrega aquí el bot de Telegram para que el servicio escuche las órdenes. */
+        @JavascriptInterface
+        public void setTelegram(String token, String chat) {
+            SharedPreferences sp = getSharedPreferences("vigia", MODE_PRIVATE);
+            String oldToken = sp.getString("tgToken", "");
+            sp.edit().putString("tgToken", token).putString("tgChat", chat)
+                    .putLong("tgOffset", oldToken.equals(token) ? sp.getLong("tgOffset", -1) : -1).apply();
+            if (token.isEmpty() || chat.isEmpty()) {
+                stopService(new Intent(MainActivity.this, WatchService.class));
+            } else {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        startWatchIfConfigured();
+                    }
+                });
+            }
+        }
+
+        /** Pausa la escucha unos segundos (la web necesita leer los mensajes para detectar el chat). */
+        @JavascriptInterface
+        public void pauseTelegram(int seconds) {
+            WatchService.pause(seconds);
         }
 
         @JavascriptInterface
