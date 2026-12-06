@@ -63,6 +63,17 @@ input[type=checkbox]{width:auto}
   </div>
   <button id="goSet" class="sec" style="width:100%">⚙️ Ajustes: TURN y Telegram ▸</button>
   <div id="homeSet" class="hide">
+  <div class="card hide" id="shieldCard">
+    <b>🛡️ Que Android no cierre Vigía</b>
+    <p class="mut">Pulsa cada botón: se abre la pantalla de ajustes que toca. Activa el permiso y vuelve atrás. Las marcas ✅ se actualizan solas.</p>
+    <button class="sec shield" data-s="battery" style="width:100%;margin-top:6px">Batería sin restricciones</button>
+    <button class="sec shield" data-s="overlay" style="width:100%;margin-top:6px">Mostrar sobre otras apps (para abrirse sola)</button>
+    <button class="sec shield" data-s="notif" style="width:100%;margin-top:6px">Notificaciones</button>
+    <button class="sec shield" data-s="media" style="width:100%;margin-top:6px">Cámara y micrófono</button>
+    <button class="sec shield" data-s="autostart" style="width:100%;margin-top:6px">Inicio automático (OPPO, Xiaomi…) ↗</button>
+    <button class="sec shield" data-s="app" style="width:100%;margin-top:6px">Ajustes de la app ↗</button>
+    <p class="mut">Además, en OPPO/ColorOS: abre la lista de apps recientes, mantén pulsada la tarjeta de Vigía y elige <b>Bloquear</b>. Eso no se puede hacer desde la app.</p>
+  </div>
   <div class="card">
     <b>🌐 Conexión desde cualquier red (TURN, opcional)</b>
     <p class="mut">Si la cámara no conecta desde datos móviles, crea una cuenta gratuita en metered.ca → Open Relay y pega aquí tus datos. Hazlo en la cámara y en el monitor.</p>
@@ -200,6 +211,23 @@ async function iceOpts() {
 }
 const rndCode = () => Array.from({length:6}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 
+(() => {
+  const N = window.VigiaNative; if (!N || !N.openSetting) return;
+  $('shieldCard').classList.remove('hide');
+  const names = { battery: 'Batería sin restricciones', overlay: 'Mostrar sobre otras apps (para abrirse sola)', notif: 'Notificaciones', media: 'Cámara y micrófono' };
+  const refresh = () => {
+    let st = {}; try { st = JSON.parse(N.status()); } catch {}
+    document.querySelectorAll('.shield').forEach(b => {
+      const k = b.dataset.s; if (!(k in names)) return;
+      const ok = k === 'media' ? st.media : st[k];
+      b.textContent = (ok ? '✅ ' : '⚠️ ') + names[k];
+    });
+  };
+  document.querySelectorAll('.shield').forEach(b => { b.onclick = () => N.openSetting(b.dataset.s); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  window.addEventListener('focus', refresh);
+  refresh();
+})();
 $('goSet').onclick = () => {
   const open = $('homeSet').classList.toggle('hide') === false;
   $('goSet').textContent = open ? '⚙️ Ajustes: TURN y Telegram ▾' : '⚙️ Ajustes: TURN y Telegram ▸';

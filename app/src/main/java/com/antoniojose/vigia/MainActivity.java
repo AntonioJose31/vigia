@@ -2,6 +2,8 @@ package com.antoniojose.vigia;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -155,6 +157,56 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void openSettingScreen(String name) {
+        String pkg = getPackageName();
+        try {
+            if (name.equals("battery")) {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                if (!pm.isIgnoringBatteryOptimizations(pkg)) {
+                    startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)));
+                } else {
+                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                }
+                return;
+            }
+            if (name.equals("overlay")) {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + pkg)));
+                return;
+            }
+            if (name.equals("notif")) {
+                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg));
+                return;
+            }
+            if (name.equals("media")) {
+                askMediaPerms();
+                return;
+            }
+            if (name.equals("autostart")) {
+                String[][] known = {
+                        {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                        {"com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"},
+                        {"com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"},
+                        {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                        {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                        {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                        {"com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"}
+                };
+                for (String[] k : known) {
+                    try {
+                        startActivity(new Intent().setComponent(new ComponentName(k[0], k[1])));
+                        return;
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+        } catch (Exception ignored) {
+        }
+    }
+
     private boolean hasMediaPerms() {
         return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -289,6 +341,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pauseTelegram(int seconds) {
             WatchService.pause(seconds);
+        }
+
+        /** Estado de las exenciones que necesita la app para no ser cerrada. */
+        @JavascriptInterface
+        public String status() {
+            try {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                return "{\"battery\":" + pm.isIgnoringBatteryOptimizations(getPackageName())
+                        + ",\"overlay\":" + Settings.canDrawOverlays(MainActivity.this)
+                        + ",\"notif\":" + nm.areNotificationsEnabled()
+                        + ",\"media\":" + hasMediaPerms() + "}";
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        /** Abre la pantalla de ajustes del sistema que corresponda. */
+        @JavascriptInterface
+        public void openSetting(final String name) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openSettingScreen(name);
+                }
+            });
         }
 
         @JavascriptInterface
