@@ -353,10 +353,28 @@ $('startCam').onclick = async () => {
   tgStatus(getTg() ? '📨 Telegram activado: se enviarán fotos y clips.' : 'Telegram no configurado (opcional, se configura en la pantalla de inicio).');
 };
 
+let lastOk = Date.now();
+// Vigilante: si la cámara pierde el registro con el servidor y no lo recupera sola, se vuelve a crear.
+setInterval(() => {
+  try {
+    if (!peer) return;
+    if (peer.open && !peer.disconnected && !peer.destroyed) { lastOk = Date.now(); return; }
+    if (idRetries > 0 && idRetries <= 12) return;               // ya está reintentando por su cuenta
+    if (idRetries > 12) { idRetries = 0; startPeer(); return; } // se había rendido: vuelve a intentarlo
+    if (Date.now() - lastOk > 45000) {
+      lastOk = Date.now();
+      $('camStatus').textContent = 'Reconectando…';
+      try { peer.destroy(); } catch {}
+      setTimeout(startPeer, 1000);
+    }
+  } catch {}
+}, 20000);
+window.addEventListener('online', () => { if (peer && !peer.open) lastOk = 0; });
+
 async function startPeer() {
   code = fixedCode;
   peer = new Peer(PREFIX + code, await iceOpts());
-  peer.on('open', () => { idRetries = 0; $('camCode').textContent = code; $('camStatus').textContent = 'En línea'; });
+  peer.on('open', () => { idRetries = 0; lastOk = Date.now(); $('camCode').textContent = code; $('camStatus').textContent = 'En línea'; });
   peer.on('disconnected', () => { $('camStatus').textContent = 'Reconectando…'; peer.reconnect(); });
   peer.on('error', e => {
     if (e.type === 'unavailable-id') {
