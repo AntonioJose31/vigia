@@ -223,7 +223,7 @@ public class WatchService extends Service {
             if (inst != null) {
                 inst.runCmd("camara");
             } else {
-                Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                Intent open = new Intent(this, MainActivity.class).putExtra("quiet", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     startActivity(open);
                     reply(token, chat, "📷 Abriendo Vigía… la cámara arrancará en unos segundos.");

@@ -374,6 +374,7 @@ $('startCam').onclick = async () => {
   $('camLive').classList.remove('hide');
   $('camOpts').classList.remove('hide');
   wlWanted = true; keepAwake();
+  try { if (window.VigiaNative && window.VigiaNative.isQuiet && window.VigiaNative.isQuiet() && !$('blackout')) toggleBlack(); } catch (e) {}
   try { window.VigiaNative && window.VigiaNative.setActive && window.VigiaNative.setActive(true); } catch (e) {}
   document.addEventListener('visibilitychange', keepAwake);
   window.addEventListener('focus', keepAwake);
@@ -768,7 +769,7 @@ window.vigiaCmd = async name => {
     try { sessionStorage.removeItem('vigia-skipauto'); } catch {}
     show('cam'); $('pin').value = a.pin || ''; if (a.qual) $('qual').value = a.qual;
     const b = document.getElementById('autoN'); if (b) return;   // ya hay una cuenta atrás en marcha
-    await tgText('📷 Arrancando la cámara…');
+    await tgText('📷 Arrancando la cámara (con pantalla negra y brillo mínimo)…');
     return $('startCam').click();
   }
   if (!live) return tgText('📴 La cámara no está en marcha. Envía /camara para arrancarla.');
@@ -1246,7 +1247,7 @@ getCams().forEach(addCard);
   b.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:90;background:#1b2030;color:#fff;border:1px solid #4F8CFF;border-radius:12px;padding:12px;text-align:center';
   b.innerHTML = '<div>Arrancando la cámara en <b id="autoN">6</b> s…</div><button id="autoNo" class="sec" style="margin-top:8px">Cancelar</button>';
   document.body.appendChild(b);
-  let n = 6;
+  let n = 6; try { if (window.VigiaNative && window.VigiaNative.isQuiet && window.VigiaNative.isQuiet()) { n = 1; b.style.display = 'none'; } } catch {}
   const t = setInterval(() => {
     n--; const e = $('autoN'); if (e) e.textContent = n;
     if (n <= 0) { clearInterval(t); b.remove(); $('startCam').click(); }

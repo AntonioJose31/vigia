@@ -33,6 +33,10 @@ public class MainActivity extends Activity {
     private static final int REQ_PERMS = 1;
 
     static volatile MainActivity instance;
+    private View shade;
+    private volatile long quietUntil = 0;
+    private boolean dimOn = false;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private WebView web;
     private PermissionRequest pendingWebPermission;
 
@@ -45,7 +49,6 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Si se lanza con el móvil bloqueado (p. ej. tras reiniciar), se muestra y enciende la pantalla.
         setShowWhenLocked(true);
-        setTurnScreenOn(true);
 
         web = new WebView(this) {
             // Truco: aunque la pantalla se apague, el WebView sigue "visible" y la cámara no se pausa.
@@ -54,7 +57,16 @@ public class MainActivity extends Activity {
                 super.onWindowVisibilityChanged(View.VISIBLE);
             }
         };
-        setContentView(web);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        shade = new View(this);
+        shade.setBackgroundColor(android.graphics.Color.BLACK);
+        shade.setVisibility(View.GONE);
+        root.addView(shade, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        if (getIntent() != null && getIntent().getBooleanExtra("quiet", false)) {
+            enterQuiet();
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -130,6 +142,47 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Arranque discreto (orden de Telegram): enciende la pantalla solo lo imprescindible para que
+     * Android deje usar la cámara, con brillo mínimo y todo en negro desde el primer fotograma.
+     */
+    private void enterQuiet() {
+        quietUntil = System.currentTimeMillis() + 90000;
+        setShowWhenLocked(true);
+        setTurnScreenOn(true);
+        applyBrightness(true);
+        if (shade != null) {
+            shade.setVisibility(View.VISIBLE);
+        }
+        // Seguridad: si la web no llega a poner su pantalla negra, se quita la cortina a los 25 s.
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (shade != null) {
+                    shade.setVisibility(View.GONE);
+                }
+                if (!dimOn) {
+                    applyBrightness(false);
+                }
+            }
+        }, 25000);
+    }
+
+    private void applyBrightness(boolean low) {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = low ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(lp);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("quiet", false)) {
+            enterQuiet();
+        }
+    }
+
     private void startWatchIfConfigured() {
         try {
             SharedPreferences sp = getSharedPreferences("vigia", MODE_PRIVATE);
@@ -145,10 +198,13 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                try {
-                    startActivity(new Intent(MainActivity.this, MainActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-                } catch (Exception ignored) {
+                if (name.equals("camara")) {
+                    enterQuiet();
+                    try {
+                        startActivity(new Intent(MainActivity.this, MainActivity.class).putExtra("quiet", true)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                    } catch (Exception ignored) {
+                    }
                 }
                 if (web != null) {
                     web.evaluateJavascript("window.vigiaCmd && window.vigiaCmd('" + name + "')", null);
@@ -380,11 +436,19 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    WindowManager.LayoutParams lp = getWindow().getAttributes();
-                    lp.screenBrightness = on ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-                    getWindow().setAttributes(lp);
+                    dimOn = on;
+                    applyBrightness(on);
+                    if (shade != null) {
+                        shade.setVisibility(View.GONE);   // la pantalla negra de la web ya tapa todo
+                    }
                 }
             });
+        }
+
+        /** true si la app se abrió "en silencio" por una orden de Telegram. */
+        @JavascriptInterface
+        public boolean isQuiet() {
+            return System.currentTimeMillis() < quietUntil;
         }
     }
 }
