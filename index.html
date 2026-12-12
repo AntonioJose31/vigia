@@ -538,6 +538,11 @@ async function handleCmd(msg, conn) {
     pushState();
   } else if (msg.type === 'set') setFlag(msg.key, !!msg.on);
   if (msg.type === 'sendclip') manualClip(conn);
+  if (msg.type === 'sendphoto') {
+    const say = m => { try { conn.send({ type: 'toast', msg: m }); } catch {} };
+    if (!getTg()) say('⚠️ Esta cámara no tiene Telegram configurado.');
+    else { tgPhoto(camLabel() + '📸 Foto · ' + new Date().toLocaleString()); say('📸 Foto enviada a Telegram.'); }
+  }
   if (msg.type === 'swap') swapCamera();
   if (msg.type === 'torch') toggleTorch();
   if (msg.type === 'siren') siren();
@@ -944,6 +949,7 @@ function addCard(cam) {
       '<div class="sect">CONTROL REMOTO</div>' +
       '<div class="cTiles"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
       '<div class="row"><button class="cSend cPrimary">📨 Enviar vídeo a Telegram</button></div>' +
+      '<div class="row"><button class="cSendPhoto cSolid sec">📸 Enviar foto a Telegram</button></div>' +
       '<div class="row"><button class="cTalk cOutline">🎤 Hablar con la cámara</button></div>' +
       '<div class="sect">DETECCIÓN Y AVISOS</div>' +
       '<div class="cDet"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
@@ -1008,6 +1014,7 @@ function addCard(cam) {
     r.q('.cLive').textContent = '⏳ Pidiendo vídeo…'; send(c, { type: 'video', on: true });
   };
   r.q('.cSend').onclick = () => send(c, { type: 'sendclip' });
+  r.q('.cSendPhoto').onclick = () => send(c, { type: 'sendphoto' });
   r.q('.cMotion').onclick = () => send(c, { type: 'set', key: 'motion', on: !r.st.motion });
   r.q('.cSound').onclick = () => send(c, { type: 'set', key: 'sound', on: !r.st.sound });
   r.q('.cLvlBtn').onclick = () => {
