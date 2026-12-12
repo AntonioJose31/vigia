@@ -257,10 +257,10 @@ let sirenCtx = null, sirenTimer = null;
 
 // Presets de calidad: resolución, fotogramas por segundo y tope de bitrate (kbps).
 const QUAL = {
-  low:  { w: 320,  h: 240, fps: 10, kbps: 150 },
-  mid:  { w: 640,  h: 480, fps: 15, kbps: 400 },
-  high: { w: 1280, h: 720, fps: 30, kbps: 1500 },
-  max:  { w: 1920, h: 1080, fps: 30, kbps: 3500 }
+  low:  { w: 320,  h: 240, fps: 10, kbps: 150, rec: 1000000 },
+  mid:  { w: 640,  h: 480, fps: 15, kbps: 400, rec: 2500000 },
+  high: { w: 1280, h: 720, fps: 30, kbps: 1500, rec: 4000000 },
+  max:  { w: 1920, h: 1080, fps: 30, kbps: 3500, rec: 6000000 }   // rec = bitrate de los clips guardados/enviados a Telegram
 };
 let qual = 'mid';
 
@@ -621,7 +621,7 @@ function recordClip(kind, when, n = 1, dur = 10000) {
     src = new MediaStream([...cv.captureStream(15).getVideoTracks(), ...stream.getAudioTracks()]);
     stopBright = () => clearInterval(tick);
   }
-  const rc = new MediaRecorder(src, { mimeType: mime }); recorder = rc;
+  const rc = new MediaRecorder(src, { mimeType: mime, videoBitsPerSecond: QUAL[qual].rec, audioBitsPerSecond: 128000 }); recorder = rc;
   rc.ondataavailable = e => e.data.size && chunks.push(e.data);
   rc.onstop = () => {
     if (stopBright) stopBright();
