@@ -16,7 +16,7 @@ h1{font-size:22px;margin:8px 0 16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;cursor:pointer}
 button.sec{background:#2a2e38}
-button.tg.on,button.cQ.on{background:var(--ok)}
+button.tg.on,button.cQ.on,button.cAudio.on{background:var(--ok)}
 button.red{background:var(--red)}
 button:disabled{opacity:.5}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -276,11 +276,12 @@ async function getStream() {
 // Limita el bitrate que se envía a cada monitor (es lo que más reduce el gasto de datos/TURN).
 function applyBitrate() {
   calls.forEach(c => c.peerConnection?.getSenders().forEach(async s => {
-    if (s.track?.kind !== 'video') return;
+    const kind = s.track?.kind;
+    if (kind !== 'video' && !(kind === 'audio' && c._audioOnly)) return;
     try {
       const p = s.getParameters();
       if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-      p.encodings[0].maxBitrate = QUAL[qual].kbps * 1000;
+      p.encodings[0].maxBitrate = kind === 'audio' ? 32000 : QUAL[qual].kbps * 1000;   // solo-audio: ~14 MB/h
       await s.setParameters(p);
     } catch {}
   }));
@@ -464,9 +465,12 @@ function updateViewers() {
 function broadcast(m) { authed.forEach(c => { try { c.send(m); } catch {} }); }
 
 // Envía el vídeo a un monitor solo cuando lo pide (así el modo "solo control" casi no gasta datos).
-function setVideo(conn, on) {
+function setVideo(conn, on, audioOnly = false) {
+  // Si ya hay una llamada de otro tipo (vídeo ↔ solo audio), se cierra y se abre la pedida.
+  if (on && conn._call && !!conn._call._audioOnly !== audioOnly) { try { conn._call.close(); } catch {} conn._call = null; }
   if (on && !conn._call) {
-    const call = peer.call(conn.peer, stream);
+    const call = peer.call(conn.peer, audioOnly ? new MediaStream(stream.getAudioTracks()) : stream);
+    call._audioOnly = audioOnly;
     conn._call = call; calls.push(call);
     call.on('close', () => {
       const i = calls.indexOf(call); if (i > -1) calls.splice(i, 1);
@@ -490,7 +494,7 @@ function setFlag(key, on) {
 
 const lvlConns = new Set(); let lvlLast = 0;
 async function handleCmd(msg, conn) {
-  if (msg.type === 'video') setVideo(conn, !!msg.on);
+  if (msg.type === 'video') setVideo(conn, !!msg.on, !!msg.audio);
   if (msg.type === 'expo') setExposure(msg.v);
   if (msg.type === 'lvlmon') { msg.on ? lvlConns.add(conn) : lvlConns.delete(conn); }
   if (msg.type === 'set' && msg.key === 'soundSens') {
@@ -880,7 +884,8 @@ function addCard(cam) {
       '<div class="cAlert"></div>' +
       '<video class="cVid hide" autoplay muted playsinline></video>' +
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
-      '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
+      '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cAudio">🎧 Solo audio (ahorra datos)</button></div>' +
+      '<div class="row"><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
       '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
       '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button></div>' +
       '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
@@ -934,6 +939,10 @@ function addCard(cam) {
       r.q('.cTalk').textContent = '🎤 Hablando… (pulsa para parar)'; r.q('.cTalk').classList.add('on');
       call.on('close', () => { if (r.talk && r.talk.call === call) stopTalk(r); });
     } catch (e) { setMsg(r, 'No se pudo usar el micrófono: ' + (e.message || e)); }
+  };
+  r.q('.cAudio').onclick = () => {
+    if (r.audioLive) return stopLive(c);
+    r.q('.cAudio').textContent = '⏳ Pidiendo audio…'; send(c, { type: 'video', on: true, audio: true });
   };
   r.q('.cLive').onclick = () => {
     if (r.live) return stopLive(c);
@@ -1025,12 +1034,23 @@ function wirePeer(p) {
     r.call = call;
     call.on('stream', s => {
       r.vstream = s; const v = r.q('.cVid'); v.srcObject = s;
+      if (s.getVideoTracks().length === 0) {            // modo solo audio: se oye, no se ve
+        v.classList.add('hide'); r.q('.cVidCtl').classList.add('hide');
+        v.muted = false; v.play().catch(() => {});
+        r.audioLive = true; setLive(r, false);
+        r.q('.cAudio').textContent = '⏹ Parar audio'; r.q('.cAudio').classList.add('on');
+        watchPc(r, call.peerConnection, 'Audio');
+        return;
+      }
+      r.audioLive = false; r.q('.cAudio').textContent = '🎧 Solo audio (ahorra datos)'; r.q('.cAudio').classList.remove('on');
+      r.q('.cMute').textContent = v.muted ? '🔇 Activar audio' : '🔊 Silenciar';
       v.classList.remove('hide'); r.q('.cVidCtl').classList.remove('hide');
       setLive(r, true); watchPc(r, call.peerConnection, 'Vídeo');
     });
     call.on('close', () => {
       if (r.call !== call) return;
       r.call = null; setLive(r, false);
+      r.audioLive = false; r.q('.cAudio').textContent = '🎧 Solo audio (ahorra datos)'; r.q('.cAudio').classList.remove('on');
       r.q('.cVid').classList.add('hide'); r.q('.cVidCtl').classList.add('hide'); r.q('.cVid').srcObject = null;
       if (r.mrec) { try { r.mrec.stop(); } catch {} }
       if (r.conn) watchPc(r, r.conn.peerConnection, 'Control');
