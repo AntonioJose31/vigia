@@ -86,6 +86,8 @@ input[type=checkbox]{width:auto}
 
 .cTalk.cOutline{background:#0e6f73!important;color:#fff!important;border:0!important}
 .cTalk.on{background:#08494c!important}
+.cTiles.cDet{display:grid;margin-top:0}
+.cTiles.cDet>button{justify-content:center;text-align:center;height:auto;min-height:92px;padding:8px 4px;border-radius:18px}
 .cDet>button{--c:#1d5fb4;--t:#dbe4f3;border:1.5px solid var(--c);background:var(--t);color:var(--c)}
 .cDet>button.cSound{--c:#7a3fb0;--t:#e6dcef}
 .cDet>button.cSoundTg{--c:#0e6f73;--t:#d3e5e2}
@@ -231,11 +233,13 @@ input[type=checkbox]{width:auto}
     <p class="mut">Avisan de movimiento o ruido solo mientras esta página esté abierta. Para recibir avisos con la app cerrada, usa Telegram.</p>
   </div>
   <button class="sec" id="backView" style="width:100%">← Salir</button>
+  <p class="mut" style="text-align:center;font-size:12px" id="verTag"></p>
 </section>
 </main>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+const APP_V = '2026-12-13c';
 const $ = id => document.getElementById(id);
 const show = id => { ['home','cam','view'].forEach(s => $(s).classList.toggle('hide', s !== id)); };
 const PREFIX = 'vigia-';
@@ -960,7 +964,7 @@ function addCard(cam) {
       '<div class="cTiles"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
       '<div class="cTiles t3"><button class="cSend cPrimary">📨 Vídeo a Telegram</button><button class="cSendPhoto cPrimary">📸 Foto a Telegram</button><button class="cTalk cOutline">🎤 Hablar</button></div>' +
       '<div class="sect">DETECCIÓN Y AVISOS</div>' +
-      '<div class="cDet"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
+      '<div class="cTiles t3 cDet"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
       '<div class="row"><button class="sec cSensBtn">🎚 SENSIBILIDAD ▸</button><button class="sec cQualBtn">🎞 CALIDAD ▸</button></div>' +
       '<div class="cSensPanel hide" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px">' +
         '<b>🎚 Sensibilidad, luz y brillo</b>' +
@@ -1387,6 +1391,18 @@ let savedSel = selCam; getCams().forEach(addCard); if (R[savedSel]) { selCam = s
 /* ============ ENLACE DIRECTO + PWA ============ */
 const q = new URLSearchParams(location.search).get('v');
 if (q) { show('view'); $('acCode').value = q.toUpperCase(); $('acToggle').click(); }
+$('verTag').textContent = 'Vigía · versión ' + APP_V;
+(async () => {   // si hay una versión más nueva publicada, la recarga sola (una vez por versión)
+  try {
+    const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = /const APP_V = '([^']+)'/.exec(t);
+    if (m && m[1] !== APP_V && sessionStorage.getItem('vigia-upd') !== m[1] && $('cam').classList.contains('hide')) {
+      sessionStorage.setItem('vigia-upd', m[1]);
+      try { (await caches.keys()).forEach(k => caches.delete(k)); } catch {}
+      location.reload();
+    }
+  } catch {}
+})();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !sessionStorage.getItem('vigia-swr') && !$('cam').classList.contains('hide') === false) { try { sessionStorage.setItem('vigia-swr', '1'); } catch {} location.reload(); } });
