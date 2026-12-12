@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#c5beaf">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <title>Vigía</title>
 <style>
-:root{--bg:#0f1115;--card:#1a1d24;--line:#2a2e38;--tx:#e8eaf0;--mut:#8b90a0;--ac:#4f8cff;--red:#ff4d4f;--ok:#2fc26b}
+:root{--bg:#c5beaf;--card:#d0c9ba;--btn:#ddd7cb;--inp:#e8e3d8;--line:#a59e8e;--tx:#25221c;--mut:#4e4839;--ac:#c2410c;--red:#b42318;--ok:#177a41}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;min-height:100dvh}
 main{max-width:760px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:8px 0 16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;cursor:pointer}
-button.sec{background:#2a2e38}
-button.tg.on,button.cQ.on,button.cAudio.on{background:var(--ok)}
+button.sec{background:var(--btn);color:var(--tx);border:1px solid var(--line)}
+button.tg.on,button.cQ.on,button.cAudio.on{background:var(--tx);color:#fff;border-color:var(--tx)}
 button.red{background:var(--red)}
 button:disabled{opacity:.5}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .row>*{flex:1;min-width:120px}
-input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1115;color:var(--tx);font-size:16px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--inp);color:var(--tx);font-size:16px}
 label{display:block;color:var(--mut);font-size:13px;margin:10px 0 4px}
 video{width:100%;background:#000;border-radius:12px;max-height:60dvh;margin-top:10px}
 .vz{position:relative;overflow:hidden;border-radius:12px;touch-action:none;margin-top:10px}
@@ -31,21 +31,54 @@ video{width:100%;background:#000;border-radius:12px;max-height:60dvh;margin-top:
 .vzx{display:none;position:absolute;top:10px;right:10px;z-index:2;background:rgba(0,0,0,.6);color:#fff;border:1px solid #fff5;border-radius:20px;padding:8px 14px;font-size:15px}
 .vz.fs .vzx{display:block}
 .hide{display:none!important}
-select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1115;color:var(--tx);font-size:16px}
+select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--inp);color:var(--tx);font-size:16px}
 #blackout{position:fixed;inset:0;background:#000;z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding-bottom:24px;color:#222;font-size:12px}
 .mut{color:var(--mut);font-size:14px}
 .code{font-size:32px;letter-spacing:4px;font-weight:700;text-align:center;margin:8px 0}
-.badge{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;background:#2a2e38}
-.badge.on{background:var(--ok)}
+.badge{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;background:#b5ae9e}
+.badge.on{background:var(--ok);color:#fff}
 .alert{background:var(--red);color:#fff;padding:10px 14px;border-radius:10px;margin:10px 0;font-weight:600}
 .ev{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .ev a{color:var(--ac)}
 .camhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.lvl{height:10px;background:#2a2e38;border-radius:6px;position:relative;overflow:hidden;margin-top:6px}
+.lvl{height:10px;background:var(--line);border-radius:6px;position:relative;overflow:hidden;margin-top:6px}
 .lvl i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ok)}
 .lvl b{position:absolute;top:0;bottom:0;width:3px;background:var(--red)}
 input[type=range]{padding:0}
 input[type=checkbox]{width:auto}
+
+/* ---- Tema «Piedra» (monitor) ---- */
+.card.cam{background:transparent;border:0;padding:0;margin-bottom:20px}
+.camhead{align-items:flex-start;margin-bottom:2px}
+.camhead b{font-size:24px;letter-spacing:-.01em}
+.cStat{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;font-weight:600;border:1px solid var(--line)}
+.cStat::before{content:"";width:8px;height:8px;border-radius:50%;background:#8f8878}
+.cStat.on::before{background:#7CF0A9}
+.ic{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
+.ic svg{flex:none}
+.sect{font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--mut);margin:18px 0 8px}
+.cHero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;min-height:210px;border-radius:24px;background:linear-gradient(160deg,#4a453b,#24211a);color:#e6dfd0;border:0;font-size:15px;margin-top:12px}
+.cHero .pl{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#fff}
+.cTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cTiles>button{min-width:0;height:78px;padding:6px 4px;font-size:12px;font-weight:600;line-height:1.15;display:flex;align-items:center;justify-content:center;border-radius:18px}
+.cTiles>button .ic{flex-direction:column;gap:6px;text-align:center}
+.cDet{display:flex;flex-direction:column;gap:8px}
+.cDet>button{display:flex;justify-content:flex-start;text-align:left;border-radius:16px;font-weight:600}
+.cPrimary{background:var(--ac)!important;color:#fff!important;border:0!important;font-weight:700;border-radius:18px;min-height:54px}
+.cOutline{background:transparent!important;border:1px solid var(--tx)!important;border-radius:18px;min-height:54px;font-weight:700}
+.cSolid{border-radius:18px;min-height:54px;font-weight:700}
+.cFoot{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.cFoot>.cConn{flex:1;background:var(--ac);color:#fff;border:0;border-radius:16px;min-height:50px;font-weight:700}
+.cFoot>.cDel{flex:none;border-radius:16px;min-height:50px;font-weight:600;color:var(--red)}
+.cPanel:not(.hide)~.cFoot>button{background:transparent!important;border:0!important;padding:10px 4px;font-size:14px;color:var(--mut)!important;min-height:0;flex:none}
+.cPanel:not(.hide)~.cFoot>.cDel{color:var(--red)!important}
+.cSensBtn,.cQualBtn{border-radius:16px;font-weight:700;min-height:50px;font-size:13px;padding:8px 6px;white-space:nowrap}
+#camTabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px}
+#camTabs button{flex:none;min-height:44px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;color:var(--tx);border:1px solid var(--tx);display:inline-flex;align-items:center;gap:8px}
+#camTabs button.sel{background:var(--tx);color:#fff}
+#camTabs button.add{border-style:dashed}
+#camTabs i{width:8px;height:8px;border-radius:50%;background:#8f8878;display:inline-block}
+#camTabs i.ok{background:#7CF0A9}
 </style>
 </head>
 <body>
@@ -166,6 +199,7 @@ input[type=checkbox]{width:auto}
 
 <!-- MONITOR -->
 <section id="view" class="hide">
+  <div id="camTabs"></div>
   <div id="camList"></div>
   <div class="card">
     <button class="sec" id="acToggle" style="width:100%;text-align:left">➕ Añadir cámara ▸</button>
@@ -867,7 +901,27 @@ function beep() {
   } catch {}
 }
 
-const setBadge = (r, t, on) => { const b = r.q('.cStat'); b.textContent = t; b.classList.toggle('on', !!on); };
+const setBadge = (r, t, on) => { const b = r.q('.cStat'); b.textContent = t; b.classList.toggle('on', !!on); renderTabs(); };
+let selCam = null, addSel = false;
+try { selCam = localStorage.getItem('vigia-selcam'); } catch {}
+function renderTabs() {
+  const box = $('camTabs'); if (!box) return;
+  const codes = Object.keys(R);
+  if (!R[selCam]) selCam = codes[0] || null;
+  try { if (selCam) localStorage.setItem('vigia-selcam', selCam); } catch {}
+  codes.forEach(c => R[c].el.classList.toggle('hide', c !== selCam));
+  box.replaceChildren();
+  codes.forEach(c => {
+    const b = document.createElement('button'); b.className = 'tab' + (c === selCam ? ' sel' : '');
+    const d = document.createElement('i'); if (R[c].authed) d.className = 'ok';
+    b.append(d, R[c].cam.name);
+    b.onclick = () => { selCam = c; renderTabs(); };
+    box.appendChild(b);
+  });
+  const a = document.createElement('button'); a.className = 'add'; a.textContent = '+ Cámara';
+  a.onclick = () => { if ($('acForm').classList.contains('hide')) $('acToggle').click(); $('acToggle').scrollIntoView({ behavior: 'smooth' }); };
+  box.appendChild(a);
+}
 const setMsg = (r, t) => { r.q('.cMsg').textContent = t || ''; };
 const send = (c, msg) => { const k = R[c]?.conn; if (k && k.open) k.send(msg); };
 
@@ -878,18 +932,20 @@ function addCard(cam) {
     '<div class="camhead"><b class="cName"></b><span class="badge cStat">Desconectada</span></div>' +
     '<div class="mut cCode"></div>' +
     '<div class="cPinBox"><label>PIN</label><input class="cPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN de esta cámara"></div>' +
-    '<div class="row"><button class="cConn">🔌 Conectar</button><button class="sec cDel">🗑 Quitar</button></div>' +
     '<p class="mut cMsg"></p>' +
     '<div class="cPanel hide">' +
       '<div class="cAlert"></div>' +
+      '<button class="cHero"><span class="pl">▶</span><span>Toca para ver en directo</span></button>' +
       '<video class="cVid hide" autoplay muted playsinline></video>' +
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cAudio">🎧 Solo audio (ahorra datos)</button></div>' +
-      '<div class="row"><button class="sec cSend">📨 Enviar vídeo a Telegram</button></div>' +
-      '<div class="row"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
       '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button></div>' +
-      '<div class="row"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
-      '<div class="row"><button class="sec cTalk">🎤 Hablar con la cámara</button></div>' +
+      '<div class="sect">CONTROL REMOTO</div>' +
+      '<div class="cTiles"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
+      '<div class="row"><button class="cSend cPrimary">📨 Enviar vídeo a Telegram</button></div>' +
+      '<div class="row"><button class="cTalk cOutline">🎤 Hablar con la cámara</button></div>' +
+      '<div class="sect">DETECCIÓN Y AVISOS</div>' +
+      '<div class="cDet"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
       '<div class="row"><button class="sec cSensBtn">🎚 SENSIBILIDAD ▸</button><button class="sec cQualBtn">🎞 CALIDAD ▸</button></div>' +
       '<div class="cSensPanel hide" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px">' +
         '<b>🎚 Sensibilidad, luz y brillo</b>' +
@@ -908,16 +964,18 @@ function addCard(cam) {
         '<b>🎞 Calidad del vídeo</b><p class="mut" style="margin:4px 0 8px">Menos calidad = menos datos.</p>' +
         '<div class="row"><button class="sec cQ" data-q="low">Baja<br><small>320×240 · ahorra más datos</small></button><button class="sec cQ" data-q="mid">Media<br><small>640×480</small></button><button class="sec cQ" data-q="high">Alta<br><small>1280×720 · gasta más</small></button><button class="sec cQ" data-q="max">Máxima<br><small>1920×1080 · gasta mucho</small></button></div>' +
       '</div>' +
-    '</div>';
+    '</div>' +
+    '<div class="cFoot"><button class="sec cConn">🔌 Conectar</button><button class="sec cDel">🗑 Quitar</button></div>';
   const r = R[cam.code] = { cam, el, q: s => el.querySelector(s), conn: null, call: null, st: {}, live: false, authed: false, mrec: null, vstream: null };
   const c = cam.code;
   r.q('.cName').textContent = cam.name;
   r.q('.cCode').textContent = 'Código: ' + cam.code;
   if (cam.pin) r.q('.cPinBox').classList.add('hide');
+  r.q('.cHero').onclick = () => r.q('.cLive').click();
   r.q('.cConn').onclick = () => r.conn ? disconnectCam(c) : connectCam(c);
   r.q('.cDel').onclick = () => {
     if (!confirm('¿Quitar "' + cam.name + '" de la lista?')) return;
-    disconnectCam(c); el.remove(); delete R[c]; saveCams(getCams().filter(x => x.code !== c));
+    disconnectCam(c); el.remove(); delete R[c]; saveCams(getCams().filter(x => x.code !== c)); renderTabs();
   };
   r.q('.cAuto').onclick = () => send(c, { type: 'set', key: 'autoLight', on: !r.st.autoLight });
   r.q('.cBright').onclick = () => send(c, { type: 'set', key: 'tgBright', on: !r.st.tgBright });
@@ -1016,6 +1074,8 @@ function addCard(cam) {
   };
   r.q('.cRec').onclick = () => toggleRec(r);
   $('camList').appendChild(el);
+  if (!selCam || !R[selCam] || addSel) selCam = cam.code;
+  renderTabs();
 }
 
 function waitOpen(p) {
@@ -1122,7 +1182,7 @@ function teardown(r) {
 function disconnectCam(c) { const r = R[c]; if (!r) return; teardown(r); resetCard(r); setMsg(r, ''); }
 function camClosed(c, msg) { const r = R[c]; if (!r) return; teardown(r); resetCard(r); setMsg(r, msg); }
 
-function setLive(r, on) { r.live = on; r.q('.cLive').textContent = on ? '⏹ Parar directo' : '▶ Ver directo'; }
+function setLive(r, on) { r.live = on; r.q('.cHero').classList.toggle('hide', on); r.q('.cLive').textContent = on ? '⏹ Parar directo' : '▶ Ver directo'; }
 function stopLive(c) { const r = R[c]; if (!r) return; send(c, { type: 'video', on: false }); try { r.call?.close(); } catch {} }
 
 // Indica si la conexión va directa o por relay (TURN), mirando el par de candidatos ICE elegido.
@@ -1217,7 +1277,7 @@ $('acSave').onclick = () => {
   if (cams.some(x => x.code === c)) return msg('Esa cámara ya está en la lista.');
   const cam = { name, code: c };
   if ($('acRemember').checked && pin) cam.pin = pin;
-  cams.push(cam); saveCams(cams); addCard(cam);
+  cams.push(cam); saveCams(cams); addSel = true; addCard(cam); addSel = false;
   if (!cam.pin && pin) R[c].q('.cPin').value = pin;   // para conectar ahora sin volver a escribirlo
   ['acName', 'acCode', 'acPin'].forEach(i => { $(i).value = ''; });
   $('acForm').classList.add('hide'); $('acToggle').textContent = '➕ Añadir cámara ▸';
@@ -1228,7 +1288,7 @@ $('vNotif').onclick = async () => {
   const p = await Notification.requestPermission();
   $('vNotif').textContent = p === 'granted' ? '🔔 Avisos activados' : '🔕 Avisos bloqueados';
 };
-getCams().forEach(addCard);
+let savedSel = selCam; getCams().forEach(addCard); if (R[savedSel]) { selCam = savedSel; } renderTabs();
 
 /* ============ AJUSTES TURN ============ */
 (() => {
@@ -1275,6 +1335,37 @@ getCams().forEach(addCard);
     if (n <= 0) { clearInterval(t); b.remove(); $('startCam').click(); }
   }, 1000);
   $('autoNo').onclick = () => { clearInterval(t); b.remove(); };
+})();
+
+
+/* ============ ICONOS (sustituyen los emojis de los botones del monitor) ============ */
+(() => {
+  const P = {
+    '▶': 'M7 5l12 7-12 7z', '⏹': 'M6 6h12v12H6z', '🎧': 'M4 14v-2a8 8 0 0116 0v2M4 14h3v5H5a1 1 0 01-1-1zM20 14h-3v5h2a1 1 0 001-1z',
+    '📨': 'M21 3L10 14M21 3l-7 18-4-7-7-4z', '🔄': 'M20 11a8 8 0 00-14-4M4 5v3h3M4 13a8 8 0 0014 4M20 19v-3h-3',
+    '🔦': 'M9 3h6v5l1.5 3v10h-9V11L9 8zM12 13v3', '🚨': 'M7 18v-5a5 5 0 0110 0v5M5 18h14M12 3v2M4.5 6.5L6 8M19.5 6.5L18 8',
+    '⬛': 'M4 5h16v11H4zM8 20h8M12 16v4', '💡': 'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z',
+    '📸': 'M4 8h4l2-3h4l2 3h4v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', '⏺': 'M12 17a5 5 0 100-10 5 5 0 000 10z',
+    '⛶': 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', '🔇': 'M4 10v4h4l5 4V6L8 10zM17 9l4 6M21 9l-4 6',
+    '🔊': 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6', '🏃': 'M3 12h4l3-7 4 14 3-7h4', '🎤': 'M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4',
+    '🎚': 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6', '🎞': 'M3 5h18v14H3zM7 5v14M17 5v14', '🔌': 'M9 3v5M15 3v5M7 8h10v3a5 5 0 01-10 0zM12 16v5',
+    '⏏': 'M5 17h14M12 5l-7 9h14z', '🗑': 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', '➕': 'M12 5v14M5 12h14', '🔔': 'M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20h4',
+    '🔕': 'M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20h4M4 4l16 16', '←': 'M19 12H5M11 6l-6 6 6 6', '🌗': 'M12 3a9 9 0 100 18zM12 3v18', '🌙': 'M20 14A8 8 0 0110 4a8 8 0 1010 10z',
+    '📊': 'M5 20V10M12 20V4M19 20v-7', '⏳': 'M7 3h10M7 21h10M8 3c0 6 8 6 8 18M16 3c0 6-8 6-8 18'
+  };
+  const keys = Object.keys(P).sort((a, b) => b.length - a.length);
+  const svg = d => '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const fix = b => {
+    if (b.firstElementChild && b.firstElementChild.classList.contains('ic')) return;
+    if (b.children.length) return;
+    const t = b.textContent, k = keys.find(x => t.startsWith(x)); if (!k) return;
+    const rest = t.slice(k.length).replace(/^️/, '').trim();
+    const span = document.createElement('span'); span.className = 'ic'; span.innerHTML = svg(P[k]);
+    span.append(document.createTextNode(rest)); b.replaceChildren(span);
+  };
+  const sweep = n => { if (n.nodeType !== 1) n = n.parentElement; if (!n) return; const b = n.closest && n.closest('button'); if (b && b.closest('#view')) fix(b); else if (n.querySelectorAll) n.querySelectorAll('#view button, button').forEach(x => { if (x.closest('#view')) fix(x); }); };
+  new MutationObserver(ms => { ms.forEach(m => { sweep(m.target); m.addedNodes.forEach(sweep); }); }).observe($('view'), { childList: true, subtree: true, characterData: true });
+  $('view').querySelectorAll('button').forEach(fix);
 })();
 
 /* ============ ENLACE DIRECTO + PWA ============ */
