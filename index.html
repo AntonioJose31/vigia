@@ -62,10 +62,13 @@ input[type=checkbox]{width:auto}
 .cHero .pl{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#fff}
 .cTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .cTiles>button{min-width:0;height:78px;padding:6px 4px;font-size:12px;font-weight:600;line-height:1.15;display:flex;align-items:center;justify-content:center;border-radius:18px}
+.cTiles.t3{margin-top:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cTalk.on{background:var(--tx)!important;color:#fff!important}
 .cTiles>button .ic{flex-direction:column;gap:6px;text-align:center}
 .cDet{display:flex;flex-direction:column;gap:8px}
 .cDet>button{display:flex;justify-content:flex-start;text-align:left;border-radius:16px;font-weight:600}
 .cPrimary{background:var(--ac)!important;color:#fff!important;border:0!important;font-weight:700;border-radius:18px;min-height:54px}
+.cTiles>.cPrimary,.cTiles>.cOutline{border-radius:18px;min-height:78px}
 .cOutline{background:transparent!important;color:var(--tx)!important;border:1px solid var(--tx)!important;border-radius:18px;min-height:54px;font-weight:700}
 .cSolid{border-radius:18px;min-height:54px;font-weight:700}
 .cFoot{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
@@ -948,9 +951,7 @@ function addCard(cam) {
       '<div class="row cVidCtl hide"><button class="sec cSnap">📸 Foto</button><button class="sec cRec">⏺ Grabar</button><button class="sec cFull">⛶ Pantalla completa</button><button class="sec cMute">🔇 Activar audio</button></div>' +
       '<div class="sect">CONTROL REMOTO</div>' +
       '<div class="cTiles"><button class="sec cSwap">🔄 Cámara</button><button class="sec tg cTorch">🔦 Linterna</button><button class="sec cSiren">🚨 Sirena</button><button class="sec cBlack">⬛ Pantalla negra</button></div>' +
-      '<div class="row"><button class="cSend cPrimary">📨 Enviar vídeo a Telegram</button></div>' +
-      '<div class="row"><button class="cSendPhoto cSolid sec">📸 Enviar foto a Telegram</button></div>' +
-      '<div class="row"><button class="cTalk cOutline">🎤 Hablar con la cámara</button></div>' +
+      '<div class="cTiles t3"><button class="cSend cPrimary">📨 Vídeo a Telegram</button><button class="cSendPhoto cPrimary">📸 Foto a Telegram</button><button class="cTalk cOutline">🎤 Hablar</button></div>' +
       '<div class="sect">DETECCIÓN Y AVISOS</div>' +
       '<div class="cDet"><button class="sec tg cMotion">🏃 Movimiento</button><button class="sec tg cSound">🔊 Ruido</button><button class="sec tg cSoundTg">📨 Ruido → Telegram</button></div>' +
       '<div class="row"><button class="sec cSensBtn">🎚 SENSIBILIDAD ▸</button><button class="sec cQualBtn">🎞 CALIDAD ▸</button></div>' +
@@ -1001,7 +1002,7 @@ function addCard(cam) {
       const call = p.call(PREFIX + c, ms);
       r.talk = { ms, call, wasMuted: r.q('.cVid').muted };
       r.q('.cVid').muted = true;   // para no oírte a ti mismo con retraso
-      r.q('.cTalk').textContent = '🎤 Hablando… (pulsa para parar)'; r.q('.cTalk').classList.add('on');
+      r.q('.cTalk').textContent = '🎤 Hablando…'; r.q('.cTalk').classList.add('on');
       call.on('close', () => { if (r.talk && r.talk.call === call) stopTalk(r); });
     } catch (e) { setMsg(r, 'No se pudo usar el micrófono: ' + (e.message || e)); }
   };
@@ -1169,7 +1170,7 @@ function stopTalk(r) {
   try { t.call.close(); } catch {}
   try { t.ms.getTracks().forEach(k => k.stop()); } catch {}
   r.q('.cVid').muted = t.wasMuted;
-  r.q('.cTalk').textContent = '🎤 Hablar con la cámara'; r.q('.cTalk').classList.remove('on');
+  r.q('.cTalk').textContent = '🎤 Hablar'; r.q('.cTalk').classList.remove('on');
 }
 function resetCard(r) {
   stopTalk(r);
