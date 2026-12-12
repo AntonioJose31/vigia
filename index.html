@@ -1380,7 +1380,11 @@ let savedSel = selCam; getCams().forEach(addCard); if (R[savedSel]) { selCam = s
 /* ============ ENLACE DIRECTO + PWA ============ */
 const q = new URLSearchParams(location.search).get('v');
 if (q) { show('view'); $('acCode').value = q.toUpperCase(); $('acToggle').click(); }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !sessionStorage.getItem('vigia-swr') && !$('cam').classList.contains('hide') === false) { try { sessionStorage.setItem('vigia-swr', '1'); } catch {} location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
