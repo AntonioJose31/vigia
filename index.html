@@ -120,6 +120,7 @@ input[type=checkbox]{width:auto}
         <option value="low">Baja · 320×240 · ahorra más datos</option>
         <option value="mid" selected>Media · 640×480</option>
         <option value="high">Alta · 1280×720 · gasta más</option>
+        <option value="max">Máxima · 1920×1080 · gasta mucho</option>
       </select>
       <label><input type="checkbox" id="autoCam" checked> Arrancar la cámara sola al abrir la app (guarda el PIN en este teléfono)</label>
       <button id="startCam" style="width:100%;margin-top:12px">Iniciar cámara</button>
@@ -258,7 +259,8 @@ let sirenCtx = null, sirenTimer = null;
 const QUAL = {
   low:  { w: 320,  h: 240, fps: 10, kbps: 150 },
   mid:  { w: 640,  h: 480, fps: 15, kbps: 400 },
-  high: { w: 1280, h: 720, fps: 30, kbps: 1500 }
+  high: { w: 1280, h: 720, fps: 30, kbps: 1500 },
+  max:  { w: 1920, h: 1080, fps: 30, kbps: 3500 }
 };
 let qual = 'mid';
 
@@ -899,7 +901,7 @@ function addCard(cam) {
       '</div>' +
       '<div class="cQualPanel hide" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px">' +
         '<b>🎞 Calidad del vídeo</b><p class="mut" style="margin:4px 0 8px">Menos calidad = menos datos.</p>' +
-        '<div class="row"><button class="sec cQ" data-q="low">Baja<br><small>320×240 · ahorra más datos</small></button><button class="sec cQ" data-q="mid">Media<br><small>640×480</small></button><button class="sec cQ" data-q="high">Alta<br><small>1280×720 · gasta más</small></button></div>' +
+        '<div class="row"><button class="sec cQ" data-q="low">Baja<br><small>320×240 · ahorra más datos</small></button><button class="sec cQ" data-q="mid">Media<br><small>640×480</small></button><button class="sec cQ" data-q="high">Alta<br><small>1280×720 · gasta más</small></button><button class="sec cQ" data-q="max">Máxima<br><small>1920×1080 · gasta mucho</small></button></div>' +
       '</div>' +
     '</div>';
   const r = R[cam.code] = { cam, el, q: s => el.querySelector(s), conn: null, call: null, st: {}, live: false, authed: false, mrec: null, vstream: null };
