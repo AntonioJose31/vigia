@@ -58,6 +58,7 @@ input[type=checkbox]{width:auto}
 .ic svg{flex:none}
 .sect{font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--mut);margin:18px 0 8px}
 .cHero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;min-height:210px;border-radius:24px;background:linear-gradient(160deg,#4a453b,#24211a);color:#e6dfd0;border:0;font-size:15px;margin-top:12px}
+.cLive:not(.on){display:none}
 .cHero .pl{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#fff}
 .cTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .cTiles>button{min-width:0;height:78px;padding:6px 4px;font-size:12px;font-weight:600;line-height:1.15;display:flex;align-items:center;justify-content:center;border-radius:18px}
@@ -65,7 +66,7 @@ input[type=checkbox]{width:auto}
 .cDet{display:flex;flex-direction:column;gap:8px}
 .cDet>button{display:flex;justify-content:flex-start;text-align:left;border-radius:16px;font-weight:600}
 .cPrimary{background:var(--ac)!important;color:#fff!important;border:0!important;font-weight:700;border-radius:18px;min-height:54px}
-.cOutline{background:transparent!important;border:1px solid var(--tx)!important;border-radius:18px;min-height:54px;font-weight:700}
+.cOutline{background:transparent!important;color:var(--tx)!important;border:1px solid var(--tx)!important;border-radius:18px;min-height:54px;font-weight:700}
 .cSolid{border-radius:18px;min-height:54px;font-weight:700}
 .cFoot{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
 .cFoot>.cConn{flex:1;background:var(--ac);color:#fff;border:0;border-radius:16px;min-height:50px;font-weight:700}
@@ -201,8 +202,8 @@ input[type=checkbox]{width:auto}
 <section id="view" class="hide">
   <div id="camTabs"></div>
   <div id="camList"></div>
-  <div class="card">
-    <button class="sec" id="acToggle" style="width:100%;text-align:left">➕ Añadir cámara ▸</button>
+  <div class="card hide" id="acCard">
+    <button class="sec hide" id="acToggle" style="width:100%;text-align:left">➕ Añadir cámara ▸</button>
     <div id="acForm" class="hide">
     <label>Nombre</label>
     <input id="acName" maxlength="30" autocomplete="off" placeholder="Ej: Salón">
@@ -919,7 +920,7 @@ function renderTabs() {
     box.appendChild(b);
   });
   const a = document.createElement('button'); a.className = 'add'; a.textContent = '+ Cámara';
-  a.onclick = () => { if ($('acForm').classList.contains('hide')) $('acToggle').click(); $('acToggle').scrollIntoView({ behavior: 'smooth' }); };
+  a.onclick = () => { $('acToggle').click(); if (!$('acCard').classList.contains('hide')) $('acCard').scrollIntoView({ behavior: 'smooth' }); };
   box.appendChild(a);
 }
 const setMsg = (r, t) => { r.q('.cMsg').textContent = t || ''; };
@@ -935,7 +936,7 @@ function addCard(cam) {
     '<p class="mut cMsg"></p>' +
     '<div class="cPanel hide">' +
       '<div class="cAlert"></div>' +
-      '<button class="cHero"><span class="pl">▶</span><span>Toca para ver en directo</span></button>' +
+      '<button class="cHero"><span class="pl">▶</span><span class="cHeroT">Toca para ver en directo</span></button>' +
       '<video class="cVid hide" autoplay muted playsinline></video>' +
       '<p class="mut cInfo" style="margin:6px 0 0"></p>' +
       '<div class="row"><button class="sec cLive">▶ Ver directo</button><button class="sec cAudio">🎧 Solo audio (ahorra datos)</button></div>' +
@@ -971,7 +972,7 @@ function addCard(cam) {
   r.q('.cName').textContent = cam.name;
   r.q('.cCode').textContent = 'Código: ' + cam.code;
   if (cam.pin) r.q('.cPinBox').classList.add('hide');
-  r.q('.cHero').onclick = () => r.q('.cLive').click();
+  r.q('.cHero').onclick = () => { r.q('.cHeroT').textContent = 'Pidiendo vídeo…'; r.q('.cLive').click(); };
   r.q('.cConn').onclick = () => r.conn ? disconnectCam(c) : connectCam(c);
   r.q('.cDel').onclick = () => {
     if (!confirm('¿Quitar "' + cam.name + '" de la lista?')) return;
@@ -1169,7 +1170,7 @@ function resetCard(r) {
   r.q('.cLvl').classList.add('hide'); r.q('.cLvlBtn').textContent = '📊 Ver nivel de ruido';
   r.q('.cPanel').classList.add('hide'); r.q('.cVid').classList.add('hide'); r.q('.cVidCtl').classList.add('hide');
   r.q('.cVid').srcObject = null; r.q('.cInfo').textContent = ''; r.q('.cAlert').replaceChildren();
-  r.q('.cConn').textContent = '🔌 Conectar'; r.q('.cConn').disabled = false; r.q('.cLive').textContent = '▶ Ver directo';
+  r.q('.cConn').textContent = '🔌 Conectar'; r.q('.cConn').disabled = false; r.q('.cLive').textContent = '▶ Ver directo'; r.q('.cLive').classList.remove('on'); r.q('.cHero').classList.remove('hide'); r.q('.cHeroT').textContent = 'Toca para ver en directo';
   if (!r.cam.pin) r.q('.cPinBox').classList.remove('hide');
   setBadge(r, 'Desconectada', false);
 }
@@ -1182,7 +1183,7 @@ function teardown(r) {
 function disconnectCam(c) { const r = R[c]; if (!r) return; teardown(r); resetCard(r); setMsg(r, ''); }
 function camClosed(c, msg) { const r = R[c]; if (!r) return; teardown(r); resetCard(r); setMsg(r, msg); }
 
-function setLive(r, on) { r.live = on; r.q('.cHero').classList.toggle('hide', on); r.q('.cLive').textContent = on ? '⏹ Parar directo' : '▶ Ver directo'; }
+function setLive(r, on) { r.live = on; r.q('.cHero').classList.toggle('hide', on); r.q('.cLive').classList.toggle('on', on); r.q('.cHeroT').textContent = 'Toca para ver en directo'; r.q('.cLive').textContent = on ? '⏹ Parar directo' : '▶ Ver directo'; }
 function stopLive(c) { const r = R[c]; if (!r) return; send(c, { type: 'video', on: false }); try { r.call?.close(); } catch {} }
 
 // Indica si la conexión va directa o por relay (TURN), mirando el par de candidatos ICE elegido.
@@ -1265,7 +1266,7 @@ function toggleRec(r) {
 }
 
 $('acToggle').onclick = () => {
-  const open = $('acForm').classList.toggle('hide') === false;
+  const open = $('acForm').classList.toggle('hide') === false; $('acCard').classList.toggle('hide', !open);
   $('acToggle').textContent = open ? '➕ Añadir cámara ▾' : '➕ Añadir cámara ▸';
 };
 $('acSave').onclick = () => {
@@ -1370,7 +1371,7 @@ let savedSel = selCam; getCams().forEach(addCard); if (R[savedSel]) { selCam = s
 
 /* ============ ENLACE DIRECTO + PWA ============ */
 const q = new URLSearchParams(location.search).get('v');
-if (q) { show('view'); $('acCode').value = q.toUpperCase(); }
+if (q) { show('view'); $('acCode').value = q.toUpperCase(); $('acToggle').click(); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
