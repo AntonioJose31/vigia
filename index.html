@@ -239,7 +239,7 @@ input[type=checkbox]{width:auto}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const APP_V = '2026-12-13c';
+const APP_V = '2026-12-18a';
 const $ = id => document.getElementById(id);
 const show = id => { ['home','cam','view'].forEach(s => $(s).classList.toggle('hide', s !== id)); };
 const PREFIX = 'vigia-';
@@ -314,7 +314,7 @@ const QUAL = {
 let qual = 'mid';
 
 async function getStream() {
-  const q = QUAL[qual];
+  const q = QUAL.max;   // se captura siempre en máxima: los vídeos/fotos a Telegram salen en máxima y el directo se reduce al enviarlo
   return navigator.mediaDevices.getUserMedia({
     video: { facingMode: facing, width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps } },
     // Sin procesado de audio para que el detector de ruido vea niveles reales.
@@ -330,7 +330,13 @@ function applyBitrate() {
     try {
       const p = s.getParameters();
       if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-      p.encodings[0].maxBitrate = kind === 'audio' ? 32000 : QUAL[qual].kbps * 1000;   // solo-audio: ~14 MB/h
+      if (kind === 'audio') p.encodings[0].maxBitrate = 32000;   // solo-audio: ~14 MB/h
+      else {
+        const q = QUAL[qual], h = s.track.getSettings().height || QUAL.max.h;
+        p.encodings[0].maxBitrate = q.kbps * 1000;
+        p.encodings[0].maxFramerate = q.fps;
+        p.encodings[0].scaleResolutionDownBy = Math.max(1, h / q.h);   // el directo se reduce a la calidad elegida
+      }
       await s.setParameters(p);
     } catch {}
   }));
@@ -339,7 +345,7 @@ function applyBitrate() {
 async function applyQuality(k) {
   if (!QUAL[k]) return;
   qual = k; $('qual').value = k; saveOpts();
-  const q = QUAL[k], t = stream?.getVideoTracks()[0];
+  const q = QUAL.max, t = stream?.getVideoTracks()[0];
   try { await t?.applyConstraints({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps } }); } catch {}
   applyBitrate();
   pushState();
@@ -679,7 +685,7 @@ function recordClip(kind, when, n = 1, dur = 10000) {
     src = new MediaStream([...cv.captureStream(15).getVideoTracks(), ...stream.getAudioTracks()]);
     stopBright = () => clearInterval(tick);
   }
-  const rc = new MediaRecorder(src, { mimeType: mime, videoBitsPerSecond: QUAL[qual].rec, audioBitsPerSecond: 128000 }); recorder = rc;
+  const rc = new MediaRecorder(src, { mimeType: mime, videoBitsPerSecond: QUAL.max.rec, audioBitsPerSecond: 128000 }); recorder = rc;
   rc.ondataavailable = e => e.data.size && chunks.push(e.data);
   rc.onstop = () => {
     if (stopBright) stopBright();
