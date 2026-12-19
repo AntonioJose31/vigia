@@ -239,7 +239,7 @@ input[type=checkbox]{width:auto}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const APP_V = '2026-12-18a';
+const APP_V = '2026-12-19a';
 const $ = id => document.getElementById(id);
 const show = id => { ['home','cam','view'].forEach(s => $(s).classList.toggle('hide', s !== id)); };
 const PREFIX = 'vigia-';
@@ -438,11 +438,53 @@ $('startCam').onclick = async () => {
   window.addEventListener('focus', keepAwake);
   setInterval(keepAwake, 15000);   // si el sistema suelta el bloqueo, lo vuelve a pedir
   startPeer();
+  watchTracks();
   setTimeout(reapplyExposure, 800);
   startMotion();
   startSound();
   tgStatus(getTg() ? '📨 Telegram activado: se enviarán fotos y clips.' : 'Telegram no configurado (opcional, se configura en la pantalla de inicio).');
 };
+
+/* --- Autorreparación: si el sistema apaga la cámara o el micro, se vuelven a abrir solos --- */
+let reviving = false, reviveFails = 0, lastRevive = 0, lastCT = -1, frozenN = 0;
+function watchTracks() {
+  stream?.getTracks().forEach(t => { t.onended = () => revive('el sistema cerró ' + (t.kind === 'video' ? 'la cámara' : 'el micrófono')); });
+}
+async function revive(why) {
+  if (reviving || !stream || Date.now() - lastRevive < 15000) return;
+  reviving = true; lastRevive = Date.now();
+  $('camStatus').textContent = 'Reiniciando cámara…';
+  try {
+    stream.getTracks().forEach(t => { t.onended = null; try { t.stop(); } catch {} });
+    const ns = await getStream();
+    stream = ns; $('camVideo').srcObject = ns; $('camVideo').play?.().catch(() => {});
+    const vt = ns.getVideoTracks()[0], at = ns.getAudioTracks()[0];
+    calls.forEach(c => c.peerConnection.getSenders().forEach(sn => {
+      if (sn.track?.kind === 'video' && vt) sn.replaceTrack(vt);
+      if (sn.track?.kind === 'audio' && at) sn.replaceTrack(at);
+    }));
+    torchOn = false; frozenN = 0; lastCT = -1; reviveFails = 0;
+    watchTracks(); setTimeout(reapplyExposure, 800); startSound(); applyBitrate(); pushState();
+    $('camStatus').textContent = 'En línea';
+    if (getTg()) tgText(camLabel() + '⚠️ La cámara se había parado (' + why + '). Reiniciada ✅');
+  } catch (e) {
+    reviveFails++;
+    $('camStatus').textContent = 'Cámara parada, reintentando…';
+    // Tras varios fallos seguidos se recarga la página (el autoarranque la vuelve a encender)
+    if (reviveFails >= 3) { try { sessionStorage.removeItem('vigia-skipauto'); } catch {} location.reload(); }
+  }
+  reviving = false;
+}
+setInterval(() => {
+  if (!stream || $('camLive').classList.contains('hide')) return;
+  const vt = stream.getVideoTracks()[0], at = stream.getAudioTracks()[0], v = $('camVideo');
+  if (!vt || vt.readyState === 'ended') return revive('la cámara se cerró');
+  if (at && at.readyState === 'ended') return revive('el micrófono se cerró');
+  if (v.readyState >= 2) {
+    if (v.currentTime === lastCT) { if (++frozenN >= 3) { frozenN = 0; return revive('la imagen se quedó congelada'); } }
+    else { frozenN = 0; lastCT = v.currentTime; }
+  }
+}, 10000);
 
 let lastOk = Date.now();
 // Vigilante: si la cámara pierde el registro con el servidor y no lo recupera sola, se vuelve a crear.
@@ -587,6 +629,7 @@ async function swapCamera() {
     }));
     old.getAudioTracks().forEach(t => t.stop());
     torchOn = false;
+    watchTracks();
     setTimeout(reapplyExposure, 800);
     startSound();
   } catch (e) { alert('No se pudo cambiar de cámara: ' + e.message); }
