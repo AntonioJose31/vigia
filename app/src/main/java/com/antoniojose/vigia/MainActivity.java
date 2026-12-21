@@ -194,6 +194,20 @@ public class MainActivity extends Activity {
     }
 
     /** Orden recibida por Telegram: se pasa a la web, que ya sabe hacerla. */
+    /** Reinicia la pantalla de la cámara (la usa el vigilante cuando la web deja de dar señales). */
+    void restartCamera() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    getIntent().putExtra("quiet", true);
+                    recreate();
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
+
     void runCmd(final String name) {
         runOnUiThread(new Runnable() {
             @Override
@@ -361,6 +375,8 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void setActive(final boolean on) {
+            getSharedPreferences("vigia", MODE_PRIVATE).edit().putBoolean("camWanted", on).apply();
+            WatchService.beat = System.currentTimeMillis();
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -372,6 +388,12 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /** La web avisa cada pocos segundos de que la cámara sigue viva (lo vigila WatchService). */
+        @JavascriptInterface
+        public void beat() {
+            WatchService.beat = System.currentTimeMillis();
         }
 
         /** La web entrega aquí el bot de Telegram para que el servicio escuche las órdenes. */

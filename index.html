@@ -239,7 +239,7 @@ input[type=checkbox]{width:auto}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const APP_V = '2026-12-19a';
+const APP_V = '2026-12-21a';
 const $ = id => document.getElementById(id);
 const show = id => { ['home','cam','view'].forEach(s => $(s).classList.toggle('hide', s !== id)); };
 const PREFIX = 'vigia-';
@@ -289,7 +289,7 @@ $('goSet').onclick = () => {
 };
 $('goCam').onclick = () => show('cam');
 $('goView').onclick = () => show('view');
-$('backCam').onclick = () => { try { sessionStorage.setItem('vigia-skipauto', '1'); } catch {} return location.search ? (location.href = location.pathname) : location.reload(); };
+$('backCam').onclick = () => { try { sessionStorage.setItem('vigia-skipauto', '1'); } catch {} try { window.VigiaNative && window.VigiaNative.setActive && window.VigiaNative.setActive(false); } catch {} return location.search ? (location.href = location.pathname) : location.reload(); };
 $('backView').onclick = $('backCam').onclick;
 
 /* ============ MODO CÁMARA ============ */
@@ -434,6 +434,7 @@ $('startCam').onclick = async () => {
   wlWanted = true; keepAwake();
   try { if (window.VigiaNative && window.VigiaNative.isQuiet && window.VigiaNative.isQuiet() && !$('blackout')) toggleBlack(); } catch (e) {}
   try { window.VigiaNative && window.VigiaNative.setActive && window.VigiaNative.setActive(true); } catch (e) {}
+  setInterval(() => { try { window.VigiaNative && window.VigiaNative.beat && window.VigiaNative.beat(); } catch {} }, 20000);   // señal de vida para el vigilante nativo
   document.addEventListener('visibilitychange', keepAwake);
   window.addEventListener('focus', keepAwake);
   setInterval(keepAwake, 15000);   // si el sistema suelta el bloqueo, lo vuelve a pedir
@@ -887,6 +888,7 @@ window.vigiaCmd = async name => {
   if (name === 'parar') {
     await tgText('⏹ Cámara detenida. Envía /camara para volver a arrancarla.');
     try { sessionStorage.setItem('vigia-skipauto', '1'); } catch {}
+    try { window.VigiaNative && window.VigiaNative.setActive && window.VigiaNative.setActive(false); } catch {}
     return location.reload();
   }
   if (name === 'estado') {

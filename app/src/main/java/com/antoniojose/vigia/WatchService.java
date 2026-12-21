@@ -28,6 +28,11 @@ import java.net.URLEncoder;
 public class WatchService extends Service {
 
     public static volatile long pauseUntil = 0;
+    /** Última señal de vida de la cámara (la manda la web con beat()). */
+    public static volatile long beat = 0;
+    private long startedAt = 0;
+    private long lastRelaunch = 0;
+    private long relaunchedAt = 0;
     private static volatile HttpURLConnection current;
     private volatile boolean running = false;
     private Thread worker;
@@ -68,6 +73,7 @@ public class WatchService extends Service {
         startForeground(3, n);
         if (!running) {
             running = true;
+            startedAt = System.currentTimeMillis();
             worker = new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -103,6 +109,7 @@ public class WatchService extends Service {
                 SharedPreferences sp = prefs();
                 String token = sp.getString("tgToken", "");
                 String chat = sp.getString("tgChat", "");
+                guardCamera(sp, token, chat);
                 if (token.isEmpty() || chat.isEmpty() || System.currentTimeMillis() < pauseUntil) {
                     Thread.sleep(3000);
                     continue;
@@ -150,6 +157,41 @@ public class WatchService extends Service {
                     Thread.sleep(5000);
                 } catch (InterruptedException ie) {
                     return;
+                }
+            }
+        }
+    }
+
+    /** Si la cámara debería estar encendida y lleva más de 90 s sin dar señales, avisa y la reinicia. */
+    private void guardCamera(SharedPreferences sp, String token, String chat) {
+        long now = System.currentTimeMillis();
+        boolean tg = !token.isEmpty() && !chat.isEmpty();
+        if (relaunchedAt > 0 && beat > relaunchedAt) {
+            relaunchedAt = 0;
+            if (tg) {
+                reply(token, chat, "✅ La cámara vuelve a estar en marcha.");
+            }
+        }
+        if (!sp.getBoolean("camWanted", false)) {
+            return;
+        }
+        if (now - Math.max(beat, startedAt) < 90000 || now - lastRelaunch < 240000) {
+            return;
+        }
+        lastRelaunch = now;
+        relaunchedAt = now;
+        if (tg) {
+            reply(token, chat, "⚠️ La cámara dejó de responder (puede que el móvil la cerrara). La reinicio…");
+        }
+        MainActivity inst = MainActivity.instance;
+        if (inst != null) {
+            inst.restartCamera();
+        } else {
+            try {
+                startActivity(new Intent(this, MainActivity.class).putExtra("quiet", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) {
+                if (tg) {
+                    reply(token, chat, "⚠️ No he podido abrir la app. Revisa el permiso «Mostrar sobre otras apps» de Vigía.");
                 }
             }
         }
