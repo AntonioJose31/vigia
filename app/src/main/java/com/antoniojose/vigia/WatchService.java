@@ -32,7 +32,6 @@ public class WatchService extends Service {
     public static volatile long beat = 0;
     private long startedAt = 0;
     private long lastRelaunch = 0;
-    private long relaunchedAt = 0;
     private static volatile HttpURLConnection current;
     private volatile boolean running = false;
     private Thread worker;
@@ -166,12 +165,6 @@ public class WatchService extends Service {
     private void guardCamera(SharedPreferences sp, String token, String chat) {
         long now = System.currentTimeMillis();
         boolean tg = !token.isEmpty() && !chat.isEmpty();
-        if (relaunchedAt > 0 && beat > relaunchedAt) {
-            relaunchedAt = 0;
-            if (tg) {
-                reply(token, chat, "✅ La cámara vuelve a estar en marcha.");
-            }
-        }
         if (!sp.getBoolean("camWanted", false)) {
             return;
         }
@@ -179,10 +172,6 @@ public class WatchService extends Service {
             return;
         }
         lastRelaunch = now;
-        relaunchedAt = now;
-        if (tg) {
-            reply(token, chat, "⚠️ La cámara dejó de responder (puede que el móvil la cerrara). La reinicio…");
-        }
         MainActivity inst = MainActivity.instance;
         if (inst != null) {
             inst.restartCamera();

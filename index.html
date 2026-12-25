@@ -239,7 +239,7 @@ input[type=checkbox]{width:auto}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const APP_V = '2026-12-25a';
+const APP_V = '2026-12-25b';
 const $ = id => document.getElementById(id);
 const show = id => { ['home','cam','view'].forEach(s => $(s).classList.toggle('hide', s !== id)); };
 const PREFIX = 'vigia-';
@@ -467,7 +467,6 @@ async function revive(why) {
     torchOn = false; frozenN = 0; lastCT = -1; reviveFails = 0;
     watchTracks(); setTimeout(reapplyExposure, 800); startSound(); applyBitrate(); pushState();
     $('camStatus').textContent = 'En línea';
-    if (getTg()) tgText(camLabel() + '⚠️ La cámara se había parado (' + why + '). Reiniciada ✅');
   } catch (e) {
     reviveFails++;
     $('camStatus').textContent = 'Cámara parada, reintentando…';
